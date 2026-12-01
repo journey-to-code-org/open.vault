@@ -1,0 +1,177 @@
+{
+  "about": "Test vectors for open.vault envelope format 1, made by tools/make-vectors.js with the reference implementation. Throwaway keys: they protect nothing.",
+  "format": 1,
+  "vaultId": "vectors",
+  "epoch": 3,
+  "vaultKey": "wa_3NiENBile9l8dCFDVnTsEGdvVp2IOB58cDmLkg4M",
+  "members": [
+    {
+      "passphrase": "vector passphrase for mikey",
+      "recoveryCode": "V1FW-VX3E-HKC2-J5FD-TE6R-TWSK-KC8E-SJKH-HJX0-KWE4-F8J4-1NAQ-VNA0",
+      "fingerprint": "5J3X8-Z1SN0-PGCWC-JCQV1",
+      "record": {
+        "v": 1,
+        "type": "identity",
+        "memberId": "mikey",
+        "publicKey": "BNMysKxWZZ5k1nnCZ0HxYQ-QZK9OaiSNOsP5Vl5HVqfp77yJlqhCmN6H_2PAYKAHo4E_OLaYnmNvb43qIJMIVRM",
+        "passphrase": {
+          "kdf": "pbkdf2-sha256",
+          "iterations": 600000,
+          "kdfSalt": "ECHvIInCx5o32psba0OVmg",
+          "salt": "740yzgvNQLngeel5JU4l5PbO15xCA7MdjdcpsBRzHo8",
+          "nonce": "q1cWt6HS4A9MmrLT",
+          "ct": "T-t9-uo1-mgBOq2Hlox-ZtdYQi1uZ_fLUWGVGSTGqRaHp6R_ozZeVfGawGyE7STkrJRocQZZ2fL2tTplYSlkTGgTXz5OlUGsbDJ-1Viojw-Q_mIBaUAL1gwMD8GK7YI6sqjOFI34yC5MzIMD6cYL1MuOcgqswIT33DSkaR1LfzK6LtB4WwTzznRgqTjLHBaH2GOgk4d6TX9voA"
+        },
+        "recovery": {
+          "salt": "HVy0FupriBLGdUS7OeUAIfMJtorg3u1iCiDFD_F1R7k",
+          "nonce": "8RbSZH9eN86oqWFF",
+          "ct": "PDOCOLhcmi1osNFwePfK3VAMq0-eWGlw2bNQaZrZrfMGwe6lqd_swFEigY3TIurG8NlMvjcwJcjBsasnZJOhYGMHtHqv75_6MxXD4mAFFEpKRJbl8jqixKdcXyHsLQQa94OiAF0T-lmZZRiAcu6T7-72I723A7_1qLMSHdChhgTOHFrrS8lX1-v4gjy0YqP--opmffpSacFaXw"
+        }
+      }
+    },
+    {
+      "passphrase": "pässphrase with ünicode ✓ 16+",
+      "recoveryCode": "MN3J-9HWM-1QXM-TKCV-8XAC-0GXQ-RXPN-MW6F-C4CH-VCPS-HJ3W-10WS-BMS0",
+      "fingerprint": "Y6JXK-5AMWX-YYN2K-XQBXR",
+      "record": {
+        "v": 1,
+        "type": "identity",
+        "memberId": "jayanti",
+        "publicKey": "BKi45AXUFMr_BYbXNz-z7WNiBrb_K95np9tWNjXPvYujbx2ixvgviRTZS_MYDcMhYijEt1w_9PqPt8zk2G1I3qI",
+        "passphrase": {
+          "kdf": "pbkdf2-sha256",
+          "iterations": 600000,
+          "kdfSalt": "6oHfZnWWb1WrY2MvTkB4tA",
+          "salt": "xxUJHudNmkR04GNtd8eISyuxdXsArjUQ5dHBrPciThc",
+          "nonce": "dKcuUUcwi8xUeI6w",
+          "ct": "Ede8waYBlMoTiNri4OQBvAekaTN992hMO4Dc93AlN9p4gjumWzWVE-G3t-KZ83rtHOghoVWYwh_w_S4kzTyNChm6cFQQXaBRK9VQQsFSsxWHgiqeCbPU3Kx3upG_XgU1WQuQKPo7k0pKaMmTaIdwiYogWcBHiMYmvKGpJFrR4GrgczFvmBdugLB1KDoGgszVJbFTANDqw97fVg"
+        },
+        "recovery": {
+          "salt": "gkUNISIUnJJyOzH0U8JHgAGdeOjMgdcrZWr6Rv2HTrE",
+          "nonce": "-cq_zxg3zcCKE9uX",
+          "ct": "qaOZfGt5927GxJaMN3Ec3caF78EwqyXm6-NjX0ZpmU8aWH_8kjZPM7JG1yfZ5V7gdBP_AIrLMdpRPTQgfXjw_zNBK1wsLqwGYvuD-ZfWovrjr0DL1Z2dM0hTbHA_DmQVT5xbLnb8AzgDVtOZxvCE2i7xtApH8g-9ENtQuNapo3PS-_H38SuB5z0SmtKKpnjRU4MMrRbzy94Fdg"
+        }
+      }
+    }
+  ],
+  "grants": {
+    "mikeyToMikey": {
+      "v": 1,
+      "type": "grant",
+      "vaultId": "vectors",
+      "epoch": 3,
+      "from": {
+        "memberId": "mikey",
+        "publicKey": "BNMysKxWZZ5k1nnCZ0HxYQ-QZK9OaiSNOsP5Vl5HVqfp77yJlqhCmN6H_2PAYKAHo4E_OLaYnmNvb43qIJMIVRM"
+      },
+      "to": {
+        "memberId": "mikey",
+        "publicKey": "BNMysKxWZZ5k1nnCZ0HxYQ-QZK9OaiSNOsP5Vl5HVqfp77yJlqhCmN6H_2PAYKAHo4E_OLaYnmNvb43qIJMIVRM"
+      },
+      "ephemeralKey": "BEFi8fonr4UHCXq1WH09eFA--3Ha6bixxR3M9nPz6LeJwV19zCWAgbcLBHCAx-e9dJtuIVdJAnCPkGc3txPXYBw",
+      "salt": "p5o3uaUNqCLDRS8PFAHFJtPV4LD205zREYwroc60mQM",
+      "nonce": "gd1rOi5cSMF38A0g",
+      "ct": "lA6tkv31GG6IcFGIaYrDyJn2XfBCpp6UR-CLMehQOLaVuPAvVQcCFSZltGOaGErV"
+    },
+    "mikeyToJayanti": {
+      "v": 1,
+      "type": "grant",
+      "vaultId": "vectors",
+      "epoch": 3,
+      "from": {
+        "memberId": "mikey",
+        "publicKey": "BNMysKxWZZ5k1nnCZ0HxYQ-QZK9OaiSNOsP5Vl5HVqfp77yJlqhCmN6H_2PAYKAHo4E_OLaYnmNvb43qIJMIVRM"
+      },
+      "to": {
+        "memberId": "jayanti",
+        "publicKey": "BKi45AXUFMr_BYbXNz-z7WNiBrb_K95np9tWNjXPvYujbx2ixvgviRTZS_MYDcMhYijEt1w_9PqPt8zk2G1I3qI"
+      },
+      "ephemeralKey": "BMWXC1KwYM2pMzqFZu6j0L11Zx4uhW-owhF-0jENqMbIOncu8vL_kS84h1B71NWn3B6X7wPPGsx11Kj154Il73k",
+      "salt": "IhsE_m847tz0lZfE5nIBBgUtwNuWPTzek2dJmOhoLkY",
+      "nonce": "nm3-qYqAkoCNClwb",
+      "ct": "M4-AEVz4Lcb8G-7KQW0_MAJ6wfvEuCBYFzskkgkQSU3IwGdCzcJgq-ZT_ZhjLOT2"
+    }
+  },
+  "items": [
+    {
+      "value": {
+        "name": "BREVO_API_KEY",
+        "value": "xkeysib-not-a-real-key",
+        "note": "vector"
+      },
+      "sealed": {
+        "v": 1,
+        "type": "item",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "item-0",
+        "version": 1,
+        "salt": "ocVAPL6udi4evfLtxlQOS6lTlFR8_ngt7-7q16Mpan4",
+        "nonce": "6HnU0-Bl6mtDsOUz",
+        "ct": "0_axysoaYjrMScuPrHjiXhBicPbSqQ5pCcnmZLaXJ-L41xjW4U-VqbEy3Cmg457R7U2ZjNs6KPRHt2zpxL1hYeYPJiEvJdLQGFrYJ2vgIijVqycVxgMTR3ADYvdOgUzWQU08j8UQapwDTZIbAzj46CA3tLuZK4mY5EIZiN101l8BqXicdgg_K-laBVgkLqHN"
+      }
+    },
+    {
+      "value": "",
+      "sealed": {
+        "v": 1,
+        "type": "item",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "item-1",
+        "version": 2,
+        "salt": "VgCawD57ItH8IgaC4PwlFXYDQhFCuVOYSVEAq64qRos",
+        "nonce": "SnlEJhPCae6JArws",
+        "ct": "oj1UUsAtCbVt_UHx4qa_lrQc4kshvxaiV8-HF2lB5AfiBWHVzbkg9YpAG9_VqcCCqQw8KkWG9wjLdxOWwL6q4Ieku3-1I1_Z2BRc7JgSh4I"
+      }
+    },
+    {
+      "value": "plain text",
+      "sealed": {
+        "v": 1,
+        "type": "item",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "item-2",
+        "version": 3,
+        "salt": "LgNEJ0zQrsUDdaFuPZYtT54YCdzeiFuVina-4fKn_f0",
+        "nonce": "hHOp3JSQxsEsKZQ8",
+        "ct": "QbFSd2zyB3twow2K6Jj8pHugrWG2if0tHdcVuD-pdjwDtK0lt-K0NNz7J1Yg4bSyoylxeVa4Kqk58Fs_owA5yq6vleUUYoyd1YpLDoRUip4"
+      }
+    },
+    {
+      "value": [
+        1,
+        2,
+        {
+          "three": "é🔑"
+        }
+      ],
+      "sealed": {
+        "v": 1,
+        "type": "item",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "item-3",
+        "version": 4,
+        "salt": "M9v3hwvCIi9mEqZCXFX3HBg-LvddRhIemCXmckEUUWM",
+        "nonce": "eUSqU-mBoMuODwMN",
+        "ct": "R-yAUfaf0yrwnz1O9kwkk1YJAMg9XLMltDBsvsUhDBBVVTeqYi0gO1h3JQnAhDN08INb8wdpu2cEATzQfhn9oaBO6bTEFS2appmrifZApZk"
+      }
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "sealed": {
+        "v": 1,
+        "type": "item",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "item-4",
+        "version": 5,
+        "salt": "6C4dx8_nJ4hWedJqBLGxAIXsqMvQ_0viiRbQ8bXSkbs",
+        "nonce": "JT7HINddY2bzeyZF",
+        "ct": "4RKf9j7E7vijPByt4VWtOzwJSh_l0FMEy_i0onroPu0WcN-l1wPPIZJiWtAjqrKRkfhzjrAWabpuDPclQeaXZYArSkdfTEs5kvP4zxMb6AQ-Hz9RYJtj8NeVYUnbiDIboLO6UD6s9_xy69QZbo6GfAxsBohx4a2483Kunh5U3jo-PLWDa7kYHFDqwjOaGrVrCYjZB7U5Hs7h7YwFOBGA2V7MH0hdqerWaFtb4ol3XYRIbvMN9Uxcndzrv6UTx3-PghPbecwRcX62iGbICrIVxzD4iMsa-AFI2157hnSgI_ckRroSWbXsNQ0A34Ex0ucbQjuBIbkKSxWLM0lnRl3fl2MMqVN7IImwiq7AZCcPHvE"
+      }
+    }
+  ]
+}
