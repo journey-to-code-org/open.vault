@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createIdentity, createVault, fingerprint, FORMAT_VERSION, grantAccess, open, openVault, seal, unlockIdentity } from "../src/index.js";
+import { createIdentity, createVault, fingerprint, FORMAT_VERSION, grantAccess, open, openManifest, openVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
 import * as reference from "./reference.js";
 
 const vectors = JSON.parse(readFileSync(new URL("./vectors.json", import.meta.url), "utf8"));
@@ -24,6 +24,12 @@ test("the library opens the fixed vectors", async () => {
   assert.equal(hers.epoch, vectors.epoch);
   for (const vault of [mine, hers]) {
     for (const { value, sealed } of vectors.items) assert.deepEqual(await open(vault, sealed, { id: sealed.id, version: sealed.version }), value);
+    // The manifest lists exactly those items, and each opens against it.
+    const manifest = await openManifest(vault, vectors.manifest.sealed, { checkpoint: { v: 1, type: "checkpoint", vaultId: vectors.vaultId, epoch: vectors.epoch, serial: vectors.manifest.serial } });
+    assert.equal(manifest.serial, vectors.manifest.serial);
+    assert.deepEqual(Object.fromEntries(manifest.ids().map((id) => [id, manifest.versionOf(id)])), vectors.manifest.items);
+    for (const { value, sealed } of vectors.items) assert.deepEqual(await open(vault, sealed, { id: sealed.id, manifest }), value);
+    await assert.rejects(openManifest(vault, vectors.manifest.sealed, { checkpoint: { v: 1, type: "checkpoint", vaultId: vectors.vaultId, epoch: vectors.epoch, serial: vectors.manifest.serial + 1 } }), { code: "rolled-back" });
   }
 });
 
@@ -48,4 +54,12 @@ test("a separate implementation opens what the library seals", async () => {
   assert.deepEqual(reference.valueOf(sealed, vaultKey), value);
   // And back: an item the other implementation seals under that key opens in the library.
   assert.deepEqual(await open(vault, reference.makeItem(vaultKey, "cross", 1, "s2", 1, value), { id: "s2" }), value);
+
+  // The same both ways for a manifest.
+  const { sealed: sealedManifest } = await updateManifest(vault, null, { set: { s1: 7, s2: 1, "10": 2 } });
+  assert.deepEqual(reference.listingOf(sealedManifest, vaultKey), { s1: 7, s2: 1, 10: 2 });
+  const theirs = await openManifest(vault, reference.makeManifest(vaultKey, "cross", 1, 4, { s2: 1, s1: 7 }), { checkpoint: null });
+  assert.equal(theirs.serial, 4);
+  assert.deepEqual(theirs.ids(), ["s1", "s2"]);
+  assert.deepEqual(await open(vault, sealed, { id: "s1", manifest: theirs }), value);
 });

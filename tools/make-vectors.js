@@ -8,7 +8,7 @@
 // for the tests. They protect nothing.
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { fingerprint, makeGrant, makeIdentity, makeItem } from "../test/reference.js";
+import { fingerprint, makeGrant, makeIdentity, makeItem, makeManifest } from "../test/reference.js";
 
 const passphrases = { mikey: "vector passphrase for mikey", jayanti: "pässphrase with ünicode ✓ 16+" };
 const mikey = makeIdentity("mikey", passphrases.mikey);
@@ -16,6 +16,8 @@ const jayanti = makeIdentity("jayanti", passphrases.jayanti);
 const member = (/** @type {any} */ one) => ({ memberId: one.record.memberId, publicKey: one.record.publicKey });
 const vaultKey = randomBytes(32);
 const values = [{ name: "BREVO_API_KEY", value: "xkeysib-not-a-real-key", note: "vector" }, "", "plain text", [1, 2, { three: "é🔑" }], "x".repeat(200)];
+
+const listing = Object.fromEntries(values.map((_, index) => [`item-${index}`, index + 1]));
 
 const vectors = {
   about: "Test vectors for open.vault envelope format 1, made by tools/make-vectors.js with the reference implementation. Throwaway keys: they protect nothing.",
@@ -34,6 +36,7 @@ const vectors = {
     mikeyToJayanti: makeGrant(vaultKey, "vectors", 3, member(mikey), mikey.pkcs8, member(jayanti)),
   },
   items: values.map((value, index) => ({ value, sealed: makeItem(vaultKey, "vectors", 3, `item-${index}`, index + 1, value) })),
+  manifest: { serial: 7, items: listing, sealed: makeManifest(vaultKey, "vectors", 3, 7, listing) },
 };
 writeFileSync(new URL("../test/vectors.json", import.meta.url), JSON.stringify(vectors, null, 2) + "\n");
-console.log(`Wrote ${vectors.items.length} items, 2 grants and 2 identities.`);
+console.log(`Wrote ${vectors.items.length} items, a manifest, 2 grants and 2 identities.`);

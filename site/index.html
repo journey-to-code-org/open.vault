@@ -77,6 +77,7 @@
         <li>A server, or anyone with its database or backups, reading a secret or its name.</li>
         <li>A server changing an item, or passing one off as another item, version or vault.</li>
         <li>A server planting an item or a vault key of its own.</li>
+        <li>A server serving an older copy, or bringing back a deleted item, on a device that has seen newer.</li>
         <li>A server swapping a member's public key, once fingerprints have been compared.</li>
         <li>A stolen sign-in session. The vault needs the passphrase as well.</li>
       </ul>
@@ -86,8 +87,8 @@
       <ul>
         <li>Script running in the page. It can't export the unlocked keys, but it can use them.</li>
         <li>The server that serves the page. It can send JavaScript that captures the passphrase.</li>
-        <li>A weak passphrase. Anyone with a copy of a stored identity can guess offline.</li>
-        <li>Rollback to an older genuine copy, unless your app remembers what it last saw.</li>
+        <li>A passphrase someone thought up. Anyone with a copy of a stored identity can guess offline. A generated one is out of reach.</li>
+        <li>Rollback on a device that has never opened the vault. It has nothing to compare against.</li>
         <li>A member who goes wrong, and whatever a removed member already read.</li>
       </ul>
     </div>
@@ -96,7 +97,7 @@
 </section>
 
 <section class="prose" aria-labelledby="pieces-title">
-  <h2 id="pieces-title">Four things to store, one to compare</h2>
+  <h2 id="pieces-title">Five things to store, one to compare</h2>
   <dl class="pieces">
     <div>
       <dt>Identity</dt>
@@ -115,6 +116,10 @@
       <dd>Any JSON value sealed under the vault key, bound to its vault, id and version, and padded to hide its exact length.</dd>
     </div>
     <div>
+      <dt>Manifest</dt>
+      <dd>Every item in the vault and its current version. Each device remembers the newest one it has seen, so an older state of the vault is refused.</dd>
+    </div>
+    <div>
       <dt>Fingerprint</dt>
       <dd>A short code two people read to each other, once, so each knows the other's key is really theirs.</dd>
     </div>
@@ -128,12 +133,13 @@
   <pre tabindex="0"><code>npm install github:journey-to-code-org/open.vault#&lt;commit&gt;</code></pre>
 
   <h3>Seal a value and open it again</h3>
-  <pre tabindex="0"><code>import { createIdentity, createVault, seal, open } from "open.vault";
+  <pre tabindex="0"><code>import { generatePassphrase, createIdentity, createVault, seal, open } from "open.vault";
 
 // Each person, once, on their own device.
+const passphrase = generatePassphrase(); // six random words, for them to keep
 const { record, recoveryCode, identity } = await createIdentity({
   memberId: "mikey",
-  passphrase: "six or more unrelated words here",
+  passphrase,
 });
 // Store record on the server. Show recoveryCode once, to print.
 
@@ -149,7 +155,7 @@ const sealed = await seal(vault, {
 
 // Open it again.
 const value = await open(vault, sealed, { id: "secret-1" });</code></pre>
-  <p>The <a href="https://github.com/journey-to-code-org/open.vault#readme">README</a> covers letting a second person in, removing someone, and changing a passphrase or recovery code.</p>
+  <p>The <a href="https://github.com/journey-to-code-org/open.vault#readme">README</a> covers letting a second person in, removing someone, stopping rollback, and changing a passphrase or recovery code.</p>
 </section>
 
 <section class="prose" aria-labelledby="duties-title">
@@ -157,9 +163,9 @@ const value = await open(vault, sealed, { id: "secret-1" });</code></pre>
   <p>The library can't do these for you, and the protection depends on them.</p>
   <ul class="duties">
     <li><strong>Compare fingerprints</strong> before trusting someone's key or granting them access.</li>
-    <li><strong>Remember the newest epoch</strong> each device has seen for a vault, so a server can't hand back an old grant after the key was replaced.</li>
+    <li><strong>Keep the manifest current and store its checkpoint on the device,</strong> so a server can't hand back an old grant, an old value or a deleted one.</li>
+    <li><strong>Accept a new manifest on the server only if its serial is one more</strong> than the stored one's, so two people changing the vault at once can't both win.</li>
     <li><strong>Stop trusting removed members.</strong></li>
-    <li><strong>Say which version you expect</strong> when you open a value, so an older copy can't be served in its place.</li>
     <li><strong>Serve the page with a strict content security policy:</strong> no inline scripts and none from other sites. This page does.</li>
     <li><strong>Lock</strong> identities and vaults when the person steps away.</li>
   </ul>

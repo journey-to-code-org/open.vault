@@ -1,7 +1,7 @@
 // The same library files, run in a browser: the fixed vectors and a round
 // trip. A page, not part of `npm test`, so the package keeps no
 // dependencies. See test/browser.html.
-import { changePassphrase, createIdentity, createVault, fingerprint, grantAccess, open, openVault, rotateVault, seal, unlockIdentity } from "../src/index.js";
+import { changePassphrase, createIdentity, createVault, fingerprint, generatePassphrase, grantAccess, open, openManifest, openVault, rotateVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
 
 const out = /** @type {HTMLElement} */ (document.getElementById("out"));
 /** @type {string[]} */
@@ -28,7 +28,24 @@ await check("opens the fixed vectors", async () => {
   if ((await fingerprint(me.member)) !== mikey.fingerprint) return false;
   const vault = await openVault({ grant: vectors.grants.mikeyToJayanti, identity: her, trusted: [me.member] });
   for (const { value, sealed } of vectors.items) if (!same(await open(vault, sealed, { id: sealed.id, version: sealed.version }), value)) return false;
-  return true;
+  const manifest = await openManifest(vault, vectors.manifest.sealed, { checkpoint: null });
+  for (const { value, sealed } of vectors.items) if (!same(await open(vault, sealed, { id: sealed.id, manifest }), value)) return false;
+  return manifest.serial === vectors.manifest.serial;
+});
+
+await check("an older manifest and an older copy of an item are refused", async () => {
+  const passphrase = generatePassphrase();
+  const made = await createIdentity({ memberId: "e", passphrase });
+  const { vault } = await createVault({ vaultId: "rollback", identity: await unlockIdentity(made.record, { passphrase }) });
+  const old = await seal(vault, { id: "s", version: 1, value: "old" });
+  const first = await updateManifest(vault, null, { set: { s: 1 } });
+  const current = await seal(vault, { id: "s", version: 2, value: "new" });
+  const second = await updateManifest(vault, first.manifest, { set: { s: 2 } });
+  const checkpoint = JSON.parse(JSON.stringify(second.manifest.checkpoint));
+  const refusedManifest = await openManifest(vault, first.sealed, { checkpoint }).then(() => false, (error) => error.code === "rolled-back");
+  const manifest = await openManifest(vault, second.sealed, { checkpoint });
+  const refusedItem = await open(vault, old, { id: "s", manifest }).then(() => false, (error) => error.code === "rolled-back");
+  return refusedManifest && refusedItem && (await open(vault, current, { id: "s", manifest })) === "new" && passphrase.split(" ").length === 6;
 });
 
 await check("two people share a vault, then one is removed", async () => {

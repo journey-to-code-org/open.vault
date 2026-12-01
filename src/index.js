@@ -3,8 +3,9 @@
 // See docs/DESIGN.md for what each envelope binds and what this does not
 // protect against.
 export { VaultError } from "./errors.js";
-export { changePassphrase, createIdentity, fingerprint, Identity, MAX_PASSPHRASE_ITERATIONS, MIN_PASSPHRASE_LENGTH, PASSPHRASE_ITERATIONS, replaceRecoveryCode, unlockIdentity } from "./identity.js";
-export { createVault, grantAccess, MAX_ITEM_BYTES, open, openVault, rotateVault, seal, Vault } from "./vault.js";
+export { changePassphrase, createIdentity, fingerprint, generatePassphrase, Identity, MAX_PASSPHRASE_ITERATIONS, MIN_PASSPHRASE_LENGTH, PASSPHRASE_ITERATIONS, replaceRecoveryCode, unlockIdentity } from "./identity.js";
+export { Manifest } from "./manifest.js";
+export { createVault, grantAccess, MAX_ITEM_BYTES, open, openManifest, openVault, rotateVault, seal, updateManifest, Vault } from "./vault.js";
 
 /** The envelope format this library writes and reads. */
 export const FORMAT_VERSION = 1;
