@@ -1,7 +1,7 @@
 // The same library files, run in a browser: the fixed vectors and a round
 // trip. A page, not part of `npm test`, so the package keeps no
 // dependencies. See test/browser.html.
-import { changePassphrase, createIdentity, createVault, fingerprint, generatePassphrase, grantAccess, open, openManifest, openVault, rotateVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
+import { changePassphrase, checkpointCode, createIdentity, createVault, fingerprint, generatePassphrase, grantAccess, lockWhenIdle, open, openManifest, openVault, passkeyPrfInput, rekeyVault, rotateVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
 
 const out = /** @type {HTMLElement} */ (document.getElementById("out"));
 /** @type {string[]} */
@@ -46,6 +46,33 @@ await check("an older manifest and an older copy of an item are refused", async 
   const manifest = await openManifest(vault, second.sealed, { checkpoint });
   const refusedItem = await open(vault, old, { id: "s", manifest }).then(() => false, (error) => error.code === "rolled-back");
   return refusedManifest && refusedItem && (await open(vault, current, { id: "s", manifest })) === "new" && passphrase.split(" ").length === 6;
+});
+
+await check("a passkey identity from the vectors, and one made here", async () => {
+  const keyed = vectors.passkeyMember;
+  const secret = Uint8Array.from(atob(keyed.passkey.secret.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
+  const theirs = await unlockIdentity(keyed.record, { passkey: { credentialId: keyed.passkey.credentialId, secret } });
+  const passkey = { credentialId: "YnJvd3Nlcg", secret: crypto.getRandomValues(new Uint8Array(32)).buffer };
+  const made = await createIdentity({ memberId: "f", passkey });
+  const refused = await unlockIdentity(made.record, { passkey: { ...passkey, secret: new Uint8Array(32) } }).then(() => false, (error) => error.code === "unlock-failed");
+  return theirs.publicKey === keyed.record.publicKey && refused && made.record.passphrase === undefined && (await unlockIdentity(made.record, { passkey })).memberId === "f" && new TextDecoder().decode(passkeyPrfInput()) === "open.vault/identity/passkey/v1";
+});
+
+await check("a second manifest under one serial is refused; devices agree on a code; rekey moves everything", async () => {
+  const a = await createIdentity({ memberId: "g", passphrase: generatePassphrase() });
+  const { vault } = await createVault({ vaultId: "fork", identity: a.identity });
+  const item = await seal(vault, { id: "s", version: 1, value: "kept" });
+  const base = await updateManifest(vault, null, { set: { s: 1 } });
+  const mine = await updateManifest(vault, base.manifest);
+  const other = await updateManifest(vault, base.manifest);
+  const forked = await openManifest(vault, other.sealed, { checkpoint: mine.manifest.checkpoint }).then(() => false, (error) => error.code === "forked");
+  const reopened = await openManifest(vault, mine.sealed, { checkpoint: null });
+  const agree = (await checkpointCode(reopened.checkpoint)) === (await checkpointCode(mine.manifest.checkpoint)) && (await checkpointCode(other.manifest.checkpoint)) !== (await checkpointCode(mine.manifest.checkpoint));
+  const done = await rekeyVault({ vault, members: [], manifest: mine.manifest, items: [item] });
+  const moved = (await open(done.vault, done.items[0], { id: "s", manifest: done.manifest })) === "kept" && done.vault.epoch === 2 && same(done.exposed, ["s"]);
+  const guard = lockWhenIdle({ lock: [done.vault], afterMs: 60000 });
+  guard.lockNow();
+  return forked && agree && moved && done.vault.locked && !guard.active;
 });
 
 await check("two people share a vault, then one is removed", async () => {

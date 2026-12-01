@@ -7,8 +7,9 @@ version number, in every envelope's `v`.
 
 ## [Unreleased]
 
-Envelope format 1 gains one envelope type, the manifest. Everything written
-by 0.1.0 still opens.
+Envelope format 1 gains one envelope type, the manifest, and identity
+records gain optional passkey boxes. Everything written by 0.1.0 still
+opens. A record with no passphrase box is not readable by 0.1.0.
 
 ### Added
 
@@ -20,8 +21,29 @@ by 0.1.0 still opens.
   `openVault` takes the checkpoint too, in place of `atLeastEpoch`.
 - **`generatePassphrase`** makes a passphrase of six or more random words
   from the BIP-39 English list.
-- A new error code, `rolled-back`.
-- The fixed vectors and the second implementation cover the manifest.
+- **Checkpoints name their manifest.** A checkpoint carries a digest of
+  the sealed manifest, and `openManifest` refuses a different manifest
+  under the same serial as `forked`. `checkpointCode` gives a short code
+  for two people to compare, and for checking a new device.
+- **`rekeyVault`** removes a member in one call: a new key, every item
+  sealed again, the manifest carried over, and the list of items the old
+  key could open.
+- **Passkeys.** An identity record can hold a box for each passkey, sealed
+  under the bytes its authenticator answers with (WebAuthn PRF). An
+  identity made with a passkey and no passphrase has nothing to guess.
+  `addPasskey`, `removePasskey`, `removePassphrase`, `passkeyPrfInput`.
+- **`lockWhenIdle`** locks identities and vaults after a time without use
+  and when the page is put away.
+- **docs/SERVING.md**: serving the page that unlocks a vault from its own
+  origin, the headers to send, and serving it apart from the app server.
+- New error codes, `rolled-back` and `forked`.
+- The fixed vectors and the second implementation cover the manifest, the
+  checkpoint and a passkey identity.
+
+### Changed
+
+- An identity record's `passphrase` is optional, and `createIdentity`
+  takes a passphrase, a passkey, or both.
 
 ## [0.1.0] - 2026-12-01
 
