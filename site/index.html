@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The policy the README asks every app to serve: no inline script, nothing from other sites. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>open.vault: share secrets the server can't read</title>
+<meta name="description" content="A small JavaScript library for sharing secrets between a few people so the server storing them holds only ciphertext. Web Crypto only, no dependencies. Not independently audited.">
+<meta property="og:title" content="open.vault">
+<meta property="og:description" content="Share secrets between a few people so the server storing them holds only ciphertext. Web Crypto only, no dependencies.">
+<meta property="og:type" content="website">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="demo.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <a class="wordmark" href="./">open.vault</a>
+  <nav aria-label="Project">
+    <a href="#install">Install</a>
+    <a href="https://github.com/journey-to-code-org/open.vault/blob/main/docs/DESIGN.md">Design</a>
+    <a href="https://github.com/journey-to-code-org/open.vault">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <h1>Share secrets between a few people. The server keeps only ciphertext.</h1>
+  <p class="lede">open.vault is a small JavaScript library. Each person's keys are made and unlocked on their own device, so what your server stores is sealed, and a value that didn't come from a member is refused.</p>
+  <p class="status">It has not been independently audited. <a href="#audit">Read what that means</a> before you trust it with anything that matters.</p>
+</section>
+
+<section class="demo" aria-labelledby="demo-title">
+  <h2 id="demo-title" class="visually-hidden">Try it</h2>
+
+  <form class="pane pane-plain" id="seal-form">
+    <h3>What you type</h3>
+    <label for="secret-name">Name</label>
+    <input id="secret-name" name="name" type="text" value="STRIPE_API_KEY" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <label for="secret-value">Value</label>
+    <input id="secret-value" name="value" type="text" value="sk_live_not_a_real_key" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <button type="submit" class="primary" id="seal-button" disabled>Seal it</button>
+    <p class="note">This runs in your browser with a throwaway key made for this tab. Nothing you type leaves the page.</p>
+  </form>
+
+  <div class="pane pane-sealed">
+    <h3><label for="stored">What the server stores</label></h3>
+    <textarea id="stored" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="stored-help">The demo needs JavaScript modules and Web Crypto. Without them, the README shows the same thing in code.</textarea>
+    <p class="note" id="stored-help">The name is sealed along with the value. Edit this copy however you like, as a server could, then try to open it.</p>
+    <div class="actions">
+      <button type="button" id="open-button" disabled>Open it</button>
+      <button type="button" id="tamper-button" disabled>Change one character</button>
+    </div>
+    <p class="result" id="result" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<section class="prose" id="audit">
+  <h2>Not audited</h2>
+  <p>Every cryptographic primitive comes from the browser's Web Crypto: PBKDF2, HKDF, ECDH on P-256, AES-256-GCM and SHA-256. None is written here. The way they are put together is this project's own work, and that is where libraries like this go wrong.</p>
+  <p>The <a href="https://github.com/journey-to-code-org/open.vault/blob/main/docs/DESIGN.md">design document</a> says exactly what the library does, so it can be checked against the code. The tests include a second implementation of the format, written separately, that opens what the library seals.</p>
+</section>
+
+<section class="ledger" aria-labelledby="ledger-title">
+  <h2 id="ledger-title">What it does and doesn't protect</h2>
+  <div class="columns">
+    <div>
+      <h3>Protected</h3>
+      <ul>
+        <li>A server, or anyone with its database or backups, reading a secret or its name.</li>
+        <li>A server changing an item, or passing one off as another item, version or vault.</li>
+        <li>A server planting an item or a vault key of its own.</li>
+        <li>A server swapping a member's public key, once fingerprints have been compared.</li>
+        <li>A stolen sign-in session. The vault needs the passphrase as well.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not protected</h3>
+      <ul>
+        <li>Script running in the page. It can't export the unlocked keys, but it can use them.</li>
+        <li>The server that serves the page. It can send JavaScript that captures the passphrase.</li>
+        <li>A weak passphrase. Anyone with a copy of a stored identity can guess offline.</li>
+        <li>Rollback to an older genuine copy, unless your app remembers what it last saw.</li>
+        <li>A member who goes wrong, and whatever a removed member already read.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="more">These are the short lists. The design document has <a href="https://github.com/journey-to-code-org/open.vault/blob/main/docs/DESIGN.md#what-this-does-not-protect-against">all of it</a>, including traffic analysis and quantum computers.</p>
+</section>
+
+<section class="prose" aria-labelledby="pieces-title">
+  <h2 id="pieces-title">Four things to store, one to compare</h2>
+  <dl class="pieces">
+    <div>
+      <dt>Identity</dt>
+      <dd>One person's key pair. The private half is stored only sealed: under their passphrase, and under a recovery code they print.</dd>
+    </div>
+    <div>
+      <dt>Vault</dt>
+      <dd>One key, shared by its members. It is replaced when someone is removed.</dd>
+    </div>
+    <div>
+      <dt>Grant</dt>
+      <dd>The vault key, sealed so only one member can open it and only the named sender could have made it.</dd>
+    </div>
+    <div>
+      <dt>Item</dt>
+      <dd>Any JSON value sealed under the vault key, bound to its vault, id and version, and padded to hide its exact length.</dd>
+    </div>
+    <div>
+      <dt>Fingerprint</dt>
+      <dd>A short code two people read to each other, once, so each knows the other's key is really theirs.</dd>
+    </div>
+  </dl>
+  <p>The library takes and returns plain JSON. It has no storage, no network and no interface: where the JSON goes is up to your app.</p>
+</section>
+
+<section class="prose" id="install">
+  <h2>Install</h2>
+  <p>Not on npm yet. Install from GitHub, pinned to a commit. There is nothing to build and nothing else comes with it. It runs unchanged in browsers and in Node 22 or later.</p>
+  <pre tabindex="0"><code>npm install github:journey-to-code-org/open.vault#&lt;commit&gt;</code></pre>
+
+  <h3>Seal a value and open it again</h3>
+  <pre tabindex="0"><code>import { createIdentity, createVault, seal, open } from "open.vault";
+
+// Each person, once, on their own device.
+const { record, recoveryCode, identity } = await createIdentity({
+  memberId: "mikey",
+  passphrase: "six or more unrelated words here",
+});
+// Store record on the server. Show recoveryCode once, to print.
+
+// Make a vault. Store the grant.
+const { vault, grant } = await createVault({ vaultId: "potomac", identity });
+
+// Seal a value. Store what comes back.
+const sealed = await seal(vault, {
+  id: "secret-1",
+  version: 1,
+  value: { name: "API_KEY", value: "…" },
+});
+
+// Open it again.
+const value = await open(vault, sealed, { id: "secret-1" });</code></pre>
+  <p>The <a href="https://github.com/journey-to-code-org/open.vault#readme">README</a> covers letting a second person in, removing someone, and changing a passphrase or recovery code.</p>
+</section>
+
+<section class="prose" aria-labelledby="duties-title">
+  <h2 id="duties-title">What your app must do</h2>
+  <p>The library can't do these for you, and the protection depends on them.</p>
+  <ul class="duties">
+    <li><strong>Compare fingerprints</strong> before trusting someone's key or granting them access.</li>
+    <li><strong>Remember the newest epoch</strong> each device has seen for a vault, so a server can't hand back an old grant after the key was replaced.</li>
+    <li><strong>Stop trusting removed members.</strong></li>
+    <li><strong>Say which version you expect</strong> when you open a value, so an older copy can't be served in its place.</li>
+    <li><strong>Serve the page with a strict content security policy:</strong> no inline scripts and none from other sites. This page does.</li>
+    <li><strong>Lock</strong> identities and vaults when the person steps away.</li>
+  </ul>
+</section>
+
+</main>
+
+<footer class="foot">
+  <p>MIT licensed. Part of <a href="https://github.com/journey-to-code-org">Journey to Code</a>. The design borrows from <a href="https://github.com/mnichols08/kin-app">Kin</a>'s account vault and pairing.</p>
+  <p>Found a security problem? <a href="https://github.com/journey-to-code-org/open.vault/security/advisories/new">Report it privately</a>, not in a public issue.</p>
+  <p>Set in <a href="https://www.brailleinstitute.org/freefont/">Atkinson Hyperlegible</a>, drawn so that characters like 0 and O, or 1, l and I, can't be mistaken for each other.</p>
+</footer>
+</body>
+</html>
