@@ -170,6 +170,8 @@ export function fingerprint(member: Member): Promise<string>;
 
 /** A short code for a vault's state as a device last saw it, for two people to compare. */
 export function checkpointCode(checkpoint: Checkpoint): Promise<string>;
+/** Locks identities and vaults after `afterMs` without a `touch()`, and when the page is put away. */
+export function lockWhenIdle(input: { lock: readonly (Identity | Vault)[]; afterMs: number; onLock?: () => void; onPageHide?: boolean }): { touch(): void; lockNow(): void; stop(): void; readonly active: boolean };
 /** Makes a new vault with one member. Store `grant`. */
 export function createVault(input: { vaultId: string; identity: Identity }): Promise<{ vault: Vault; grant: Grant }>;
 /** Opens a vault from the grant addressed to this identity. `trusted` lists members whose fingerprints were checked; `checkpoint` is what this device stored last. */
