@@ -1,0 +1,38 @@
+{
+  "name": "open.vault",
+  "version": "0.1.0",
+  "description": "Share secrets between a few people so the server storing them holds only ciphertext. Web Crypto only, no dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "files": [
+    "src",
+    "index.d.ts",
+    "docs/DESIGN.md",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/journey-to-code-org/open.vault.git"
+  },
+  "keywords": [
+    "vault",
+    "secrets",
+    "end-to-end-encryption",
+    "webcrypto",
+    "zero-dependencies"
+  ]
+}
