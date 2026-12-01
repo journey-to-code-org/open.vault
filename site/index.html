@@ -131,11 +131,11 @@
 
 <section class="prose" id="install">
   <h2>Install</h2>
-  <p>Not on npm yet. Install from GitHub, pinned to a commit. There is nothing to build and nothing else comes with it. It runs unchanged in browsers and in Node 22 or later.</p>
-  <pre tabindex="0"><code>npm install github:journey-to-code-org/open.vault#&lt;commit&gt;</code></pre>
+  <p>Pin the exact version. There is nothing to build and nothing else comes with it. It runs unchanged in browsers and in Node 22 or later.</p>
+  <pre tabindex="0"><code>npm install --save-exact @journey-to-code/open.vault</code></pre>
 
   <h3>Seal a value and open it again</h3>
-  <pre tabindex="0"><code>import { generatePassphrase, createIdentity, createVault, seal, open } from "open.vault";
+  <pre tabindex="0"><code>import { generatePassphrase, createIdentity, createVault, seal, open } from "@journey-to-code/open.vault";
 
 // Each person, once, on their own device.
 const passphrase = generatePassphrase(); // six random words, for them to keep

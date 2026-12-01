@@ -1,0 +1,41 @@
+name: Publish
+
+# Publishes to npm when a GitHub release is published. There is no npm token
+# anywhere: npm trusts this workflow in this repository (trusted publishing),
+# and the package gets a provenance record saying which commit it came from.
+# See docs/RELEASING.md for the one-time set-up on npmjs.com.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets npm check that the publish comes from this workflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # npm needs 11.5.1 or later for trusted publishing; Node 24 brings it.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The release's tag is the package's version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "The release is tagged $TAG, but package.json says $version." >&2
+            exit 1
+          fi
+      # Nothing to install: the package has no dependencies.
+      - run: npm test
+      - run: npm publish

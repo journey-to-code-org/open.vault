@@ -1,6 +1,6 @@
 {
-  "name": "open.vault",
-  "version": "0.1.0",
+  "name": "@journey-to-code/open.vault",
+  "version": "0.2.0",
   "description": "Share secrets between a few people so the server storing them holds only ciphertext. Web Crypto only, no dependencies.",
   "license": "MIT",
   "type": "module",
@@ -19,6 +19,9 @@
     "CHANGELOG.md"
   ],
   "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },
