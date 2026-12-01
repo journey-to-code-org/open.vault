@@ -38,4 +38,14 @@ jobs:
           fi
       # Nothing to install: the package has no dependencies.
       - run: npm test
-      - run: npm publish
+      # The first version is published by hand (docs/RELEASING.md), so its
+      # release finds it already there. Anything else already there is left alone too.
+      - name: Publish, unless this version is already on npm
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "$name@$version is already on npm. Nothing published."
+            exit 0
+          fi
+          npm publish
