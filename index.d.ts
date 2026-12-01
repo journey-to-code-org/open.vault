@@ -20,8 +20,19 @@ export interface IdentityRecord {
   readonly type: "identity";
   readonly memberId: string;
   readonly publicKey: string;
-  readonly passphrase: Box & { readonly kdf: "pbkdf2-sha256"; readonly iterations: number; readonly kdfSalt: string };
+  /** Absent on an identity that unlocks by passkey only. */
+  readonly passphrase?: Box & { readonly kdf: "pbkdf2-sha256"; readonly iterations: number; readonly kdfSalt: string };
+  /** One box for each passkey that unlocks this identity. Absent when there are none. */
+  readonly passkeys?: readonly (Box & { readonly credentialId: string })[];
   readonly recovery: Box;
+}
+
+/** A passkey as the app got it from WebAuthn. */
+export interface Passkey {
+  /** The credential's id, base64url, as WebAuthn gives it in `credential.id`. */
+  readonly credentialId: string;
+  /** The 32 bytes from `prf.results.first`. The library copies them; wipe yours. */
+  readonly secret: Uint8Array | ArrayBuffer;
 }
 
 /** The vault key, sealed for one member by another. Safe to hand to a server. */
@@ -69,7 +80,7 @@ export interface Checkpoint {
   readonly digest: string;
 }
 
-export type Credential = { readonly passphrase: string } | { readonly recoveryCode: string };
+export type Credential = { readonly passphrase: string } | { readonly recoveryCode: string } | { readonly passkey: Passkey };
 
 export type VaultErrorCode =
   | "invalid-argument"
@@ -138,11 +149,19 @@ export const MAX_ITEM_BYTES: number;
 
 /** Makes a passphrase of random words: 6 by default, up to 24. Six words are one of about 7 x 10^19. */
 export function generatePassphrase(options?: { words?: number }): string;
-/** Makes a new identity. Show `recoveryCode` to the person once; store `record`. */
-export function createIdentity(input: { memberId: string; passphrase: string }): Promise<{ record: IdentityRecord; recoveryCode: string; identity: Identity }>;
-/** Unlocks a stored identity with its passphrase or recovery code. */
+/** What to pass WebAuthn as `extensions.prf.eval.first`, at registration and at every sign-in. */
+export function passkeyPrfInput(): Uint8Array;
+/** Makes a new identity from a passphrase, a passkey, or both. Show `recoveryCode` to the person once; store `record`. */
+export function createIdentity(input: { memberId: string; passphrase?: string; passkey?: Passkey }): Promise<{ record: IdentityRecord; recoveryCode: string; identity: Identity }>;
+/** Lets a passkey unlock this identity as well. Answers the record to store in place of the old one. */
+export function addPasskey(record: IdentityRecord, credential: Credential, passkey: Passkey): Promise<IdentityRecord>;
+/** Takes a passkey's box out of the record. Refuses the last way in besides the recovery code. */
+export function removePasskey(record: IdentityRecord, credentialId: string): IdentityRecord;
+/** Takes the passphrase's box out of the record, once a passkey unlocks it. Copies of the record made earlier still hold it. */
+export function removePassphrase(record: IdentityRecord): IdentityRecord;
+/** Unlocks a stored identity with its passphrase, a passkey or its recovery code. */
 export function unlockIdentity(record: IdentityRecord, credential: Credential): Promise<Identity>;
-/** Sets a new passphrase. Answers the record to store in place of the old one. */
+/** Sets a new passphrase, or a first one. Answers the record to store in place of the old one. */
 export function changePassphrase(record: IdentityRecord, credential: Credential, newPassphrase: string): Promise<IdentityRecord>;
 /** Makes a new recovery code; the old one stops working once the new record replaces the old. */
 export function replaceRecoveryCode(record: IdentityRecord, credential: Credential): Promise<{ record: IdentityRecord; recoveryCode: string }>;

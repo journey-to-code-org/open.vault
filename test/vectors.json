@@ -3,57 +3,84 @@
   "format": 1,
   "vaultId": "vectors",
   "epoch": 3,
-  "vaultKey": "bMuKp47Qo_O_aW--GfiPc3YEQkrgyytq3EdKDhkr_2k",
+  "vaultKey": "d_45eYPrsqfi63Fu7vDlt9uvBV-EB4ZA8mG8zRhOznU",
   "members": [
     {
       "passphrase": "vector passphrase for mikey",
-      "recoveryCode": "QJYV-FXG4-KPK8-2305-61EE-H6K5-Q7G7-GXHG-NSBX-DGQP-TBSF-26X1-KB7G",
-      "fingerprint": "V5Y0S-AYMHZ-K8A7V-RB2TN",
+      "recoveryCode": "ACDQ-FHT1-AC0Y-MAQM-VMJD-21WP-P61X-6QDX-BZK9-TKRK-HQXG-SQEZ-0TV0",
+      "fingerprint": "D3FPB-PPDA1-NSQN9-SZYQT",
       "record": {
         "v": 1,
         "type": "identity",
         "memberId": "mikey",
-        "publicKey": "BM8A8LJGvDFnvz4-NQl7JuimYcNd3dpYnupXNg1M4xtKKPHIDsi0T8xyDs7QiJwcWKHLAN_5n1TIi2NvlS2eviE",
+        "publicKey": "BO5pFTet4zuxUAa2vZULt27pVLRFvHixbs_ABGxKWx3McHYjtPDQurg_JBZrmM6vnMamIyx_7y7wzSl1fr-uI-o",
         "passphrase": {
           "kdf": "pbkdf2-sha256",
           "iterations": 600000,
-          "kdfSalt": "p9lXdY1NEQWZ9lTXr-XRyg",
-          "salt": "1quvkZmx696cnL7nuElxy92pH3PIJl9YwAr6RZuz7Q8",
-          "nonce": "SYUC6qU3kfX8rwZ7",
-          "ct": "nqi1df71VxchcPH0XPnbVewMv6U85dEzmj6qPeY3l9j8IuYIahFdWGR2GMfnSq4RG3BaUvcrxG-2C4qpA0c5jK4iSELKcf6sdy7vNwMmjLCW5o7gcoAlwiAtgvc7pyCd7CtxUaneVPmdY7KTo9fAY3zuDAhPO7QK5G8KmQqKEeoUirPCNDnc5s-f8PrY0EnexYZX5dJihp0kNA"
+          "kdfSalt": "SH6nO6xWcov4NVxV4n7aDg",
+          "salt": "h9k11OzFFWMClJMXAl52HByjrwoziBE1Y9PgXaWm-Ps",
+          "nonce": "86wsMCB8qFBYbPjl",
+          "ct": "TMCnTU-PK5zo6I86DKEhDVY9g1AzORgNV5TKXfuBjKK92_NOrWO3IHU2cYAKAftzO74Idpy-rtWVW6KFf72_5RLZSnoll--5kAA8E-uVZX_AsgISsKLPgtB5xUhNVj3-49Pcth7ZAY1iA6zcr5abpZMTxVI9bw7g39JiQaMlpcWIAiq5nEXpm7DAI0LtNZ71hTiiGVSsYbzjdA"
         },
         "recovery": {
-          "salt": "SGW80E3qdUYw8x8_3Cmg8K8ntpox13TXhWnzdHD2TGA",
-          "nonce": "yaHU2YaRttDtREKh",
-          "ct": "gKKmZORDofWRUfuXFSOXG9__YLEXFRbY1eE-5JLeeCoHGd7M-YJr0vB_jOekTQzg-U_X7LUVTBbBX_B52nLkDnkljVwSCAUAmb4WIZL9EjW97iZkZb91ukN-FXRWJpZ5Sz7XyPSjI5x6g2zqVHKfBA9LX7eEXcGhtOpPbr9voFMX_vohVbUz5btoLBhPU1h2HC5aoMVUz4zfEA"
+          "salt": "ORUMIajdEdqcWKU6JOu30To-2nCptljkVKW27YvBRbY",
+          "nonce": "I9jhST9v0UuCSEuM",
+          "ct": "BEDc03EeL_AbSjau87ZlttGqvuYWnDDWZtA0AjLum0lsfjjm3ub0TSUYcSEis2KfKW8soiP0n3Y7UE8t5WErx4VzXJOaXdCa4phR-9g5cFrvLV9ujVqkXrrjvPxYxZ1pgq8p61dfapYskWkmyLm6a4xuuwX235pdeaZhBGs8iNiCURpxzDBgAa0QYN7C0ug_dS7fqXGeg5pFBA"
         }
       }
     },
     {
       "passphrase": "pässphrase with ünicode ✓ 16+",
-      "recoveryCode": "QXHY-M9CN-TX3M-JKZ9-88BF-4WXB-BRMF-D07P-DR6F-GMWA-2YE2-159J-HGQ0",
-      "fingerprint": "WQ51C-VCMTC-7FS3K-1W0ZN",
+      "recoveryCode": "9MD9-ZVCG-XHZF-GVPD-PB6C-TVGQ-JFDH-0QBW-TFF4-30PE-N24Y-G76D-S2SG",
+      "fingerprint": "9HG1T-8NDMG-AHQJP-Q6QPA",
       "record": {
         "v": 1,
         "type": "identity",
         "memberId": "jayanti",
-        "publicKey": "BGnZ2s6f34-OZ8SMBfLySZB0etB-wXZqXgupcYujcR_7uabKdfLxl7DnO0kyFeo8RSHdkTyQpJCCYzOijbdV4mw",
+        "publicKey": "BLeT_PQ6HCY__82sYBU_6W3-9YfkVfnVi272Ndv8-uAi1eIWFkfUeGf2gNoyIhbRKM4Z1eWxeSQDWZ-S5eQFyuc",
         "passphrase": {
           "kdf": "pbkdf2-sha256",
           "iterations": 600000,
-          "kdfSalt": "ItwTjhC1ve-AbS29snkETQ",
-          "salt": "copitbmiWLbT2q8_U3eIMNtdQWreaNdnO72gYqek7Y8",
-          "nonce": "TzrqH-youfhzUAQT",
-          "ct": "f9uj29PqpmRTVmwsW5bf1DDAC2Jnaj_bYZA2VgdPFzLAMdT_Gq251HYoknDeBJ9CG8r9CVfUUTIRKzn26CIK32kUSQsaYyxCx3LK9Ij3-DV2mA6m6iSeqAdCzRnsE5ZPrWj_f5SM6Ax57nC8OqbOry-37xtq9zeujL_Q6vcgfOlg845L_r9OD4Q80KDwG2LyQ3SutL_emP3bAQ"
+          "kdfSalt": "20amWqEsQgvKC3umrSF40A",
+          "salt": "uiqa_6rW-0Y4Z5O4W95mkUp0Qa72aNwMTKLepbqUwxo",
+          "nonce": "9xhCG8OJX2IScTY7",
+          "ct": "Bd96b2AHxc6pghbSJKsBxnVH6IJz0fe5Rac3Q2GMsN20sPW9LHYkRHshLBhlC90ZRNOl9U48qTbLM2ma7KEj7nCTk0s6Pt8WVlf_u3SKKYEn_Ez95ppWynzJcPjskjXidtz8sQHjIITAjIuA_A4U3-lvqrQEhoya9neXx723828icSMRqH3_MJmiWlPRp0qe67oGlMpDkxefZQ"
         },
         "recovery": {
-          "salt": "P2T_9AEeDjGeee5zb6ElNF1TVphHRZdcKwRvptyAzg0",
-          "nonce": "ASfypacLexze4VfZ",
-          "ct": "aybFlFdid6ylGVEtNO8VM2Q0N8lkzZDaESDNYXtCCK60FRndzNf-PykdrEvu8cUu5FrrrmpsD-LVZDrcjQ9ChaZ-qyyOB9XkanI_WuAVR1S05Xgl9zRTv4zlTF2U-bSPlmrMLx-Q0MHIyle1OtUeSRLSMzfJ-KxGOy5p1m9RaZPvGeoT7U7--kotBAQvAJKO0JRWz_2G3aUsxA"
+          "salt": "Q6l83ZMG1wFsEc4m--xjrQvMyhMpFWK748agKcrELfw",
+          "nonce": "J5qlfq4UIHreIQYI",
+          "ct": "sIDIE6Wino8zQsYQ89Q8F2H5a-_ryit11_ATC0-iDTgMRNMRAQM-Jph8UxyqJTsG4VCtRIx543jBMkIfCYjuXPRm1lLM0WMMclW67APTbofpKvh7h7rkLDF3UfDBfEjfwRGHytclBh5SKkjW03sl_xJt6N7cnL6M7Py5FQ9iKfJR5gSSKfnK3fGYh10UiZL8DZH6E2S2HYMjPg"
         }
       }
     }
   ],
+  "passkeyMember": {
+    "passkey": {
+      "credentialId": "vABwOrVBEJ97Kjb2zAxd2vdAEvg",
+      "secret": "Z9WdkR-7bDbvfhFQ78ZuC8a_p6Cr8jlevskMZgptEdE"
+    },
+    "recoveryCode": "MRYG-P3S5-FJ0A-379M-C6J5-BQ5V-1CNT-29DQ-2QZN-T860-127C-7V5S-SSP0",
+    "fingerprint": "7SGE5-GW5XV-J6F3C-8MEW2",
+    "record": {
+      "v": 1,
+      "type": "identity",
+      "memberId": "keyed",
+      "publicKey": "BJXRIYCdJA_aTzmHOO7deACACYwuMMVPZHN3SurTQQ_GQHZP8LT-eSs1Bnk_Ul4fDoQ_ct4l6ramUsjzeYXiZZo",
+      "passkeys": [
+        {
+          "credentialId": "vABwOrVBEJ97Kjb2zAxd2vdAEvg",
+          "salt": "iGX9XxclBYIzoMhHw8LYGWuJ_b_9-2YwEwMKZ3VuNU8",
+          "nonce": "OTqP2t-ArJNqVQpy",
+          "ct": "VTHCvzGewv8p-IfnQBjion6pv8KsNi-IMoj2CFpnhTL3CcztWllsXoqT5_K7ESeR0Xh_AQuvm4RjhQwZAh5LsnN8NdauXQaX2PZeZrrYMGng42qhI-I90M8dN4mShPbuZ4VQFXEnWKs5V3sY6aSB4IdnYFfrbZ7bN1kjURq-qlXz44dCLt1fR8vzaaSl4YW7W4MuL6phF9AI9g"
+        }
+      ],
+      "recovery": {
+        "salt": "hQlSsWOidhL7xOqvPduUaSkdJHx8vxMEiOzf7Ss5wcM",
+        "nonce": "IRHNuks8TmNONYh8",
+        "ct": "5SiAUf7tYkEcQYXDnKGHgGwzt2rQpBYBwXDfeNgvLMRLMrlEOTkh1AcFY5ZhU6gXQxmEpO_JBjXGhdzKIiziCsga76inReb_neVX790PSP1ucgHPiXJOw3Hzz1XJg05RVcasSe6TnMqnYGyTq_FzspW0c4Zni0gOxeVMHNccVFUK7Hipayac0UqFW8-_JXcHsfSjOFjb4jS80Q"
+      }
+    }
+  },
   "grants": {
     "mikeyToMikey": {
       "v": 1,
@@ -62,16 +89,16 @@
       "epoch": 3,
       "from": {
         "memberId": "mikey",
-        "publicKey": "BM8A8LJGvDFnvz4-NQl7JuimYcNd3dpYnupXNg1M4xtKKPHIDsi0T8xyDs7QiJwcWKHLAN_5n1TIi2NvlS2eviE"
+        "publicKey": "BO5pFTet4zuxUAa2vZULt27pVLRFvHixbs_ABGxKWx3McHYjtPDQurg_JBZrmM6vnMamIyx_7y7wzSl1fr-uI-o"
       },
       "to": {
         "memberId": "mikey",
-        "publicKey": "BM8A8LJGvDFnvz4-NQl7JuimYcNd3dpYnupXNg1M4xtKKPHIDsi0T8xyDs7QiJwcWKHLAN_5n1TIi2NvlS2eviE"
+        "publicKey": "BO5pFTet4zuxUAa2vZULt27pVLRFvHixbs_ABGxKWx3McHYjtPDQurg_JBZrmM6vnMamIyx_7y7wzSl1fr-uI-o"
       },
-      "ephemeralKey": "BLZv0T6wQRpheHuOI9KA639cDZAWV6LWnrMlvuYgPK2IjogEVpyR7JOE8QM1ripFn5xjhRaBAAEJnlIHOuUhLuc",
-      "salt": "awUAapfM4l4DKJmLAEZhCRZ8RqHcJ1H-8q5WKCKmv7c",
-      "nonce": "iyMerPxeusuduVaH",
-      "ct": "GVyqCcjuSk842aRkRP5Rku1WlYahxehUT7ijENhwUly6esy5CCx57pBIHF_hGFyo"
+      "ephemeralKey": "BDxAAMXKe-cvMBgCxj5IHluUgGNz9DMwBrN1xqrVUHDOLOWRtVVe2wozSVG0edH_s_zrTz6Nl1at5rPhfheQm8U",
+      "salt": "hssNX4Zxq3LPYATzCywblWB7nxDvSWUmsfY_DQczeLo",
+      "nonce": "XDyqxZWe80RTXQvB",
+      "ct": "H3dsZYSZiReM_K1YaB8-t9P3qEFrSx9Tbyu8HyPiQC7_2i_zii7A7RaHgTLhEgAf"
     },
     "mikeyToJayanti": {
       "v": 1,
@@ -80,16 +107,16 @@
       "epoch": 3,
       "from": {
         "memberId": "mikey",
-        "publicKey": "BM8A8LJGvDFnvz4-NQl7JuimYcNd3dpYnupXNg1M4xtKKPHIDsi0T8xyDs7QiJwcWKHLAN_5n1TIi2NvlS2eviE"
+        "publicKey": "BO5pFTet4zuxUAa2vZULt27pVLRFvHixbs_ABGxKWx3McHYjtPDQurg_JBZrmM6vnMamIyx_7y7wzSl1fr-uI-o"
       },
       "to": {
         "memberId": "jayanti",
-        "publicKey": "BGnZ2s6f34-OZ8SMBfLySZB0etB-wXZqXgupcYujcR_7uabKdfLxl7DnO0kyFeo8RSHdkTyQpJCCYzOijbdV4mw"
+        "publicKey": "BLeT_PQ6HCY__82sYBU_6W3-9YfkVfnVi272Ndv8-uAi1eIWFkfUeGf2gNoyIhbRKM4Z1eWxeSQDWZ-S5eQFyuc"
       },
-      "ephemeralKey": "BDJCmv0MajMB7WsF1h-3G10o8qSqsYOtW8yO4ZO13VtPTLhhOYLR87tpfl3zTFDz_NRdWRDQm3IWro5qNTZpZR4",
-      "salt": "HzVUcIkChVFHQXEfwNXS_wbtm2636qszGXn1sx7wJyk",
-      "nonce": "UkfrRO2dQG3WBlrq",
-      "ct": "psUPm1HCp6_Jjt_hR_rtLkYkJtOmJnwJ496vz7KoSXOEIoBECz_XtvFte_MCraco"
+      "ephemeralKey": "BLPPFQLBPP7b0JceU6hcIs2UoCUOFo3-diJH7mfoZnKazr9QHu3othPoOwRPg1CxQoQ-sZ0Jsq0LmydhLbDPr9Y",
+      "salt": "OWn2QupMMthhUzZVxrYC1bbjBI5Qiud6ZVTqEFuYbwc",
+      "nonce": "KjsQUCMpqeDP1GyK",
+      "ct": "HzaRBm3Mmndkqj9qujhlJK71yo5ETfiEIyjP2P-0C_sw8Rdcm8J63e6JmpdhNZZU"
     }
   },
   "items": [
@@ -106,9 +133,9 @@
         "epoch": 3,
         "id": "item-0",
         "version": 1,
-        "salt": "Sy4ZIABUzRWnu6SHn6qBJtendr8YAjQTIOuCrcH_g-4",
-        "nonce": "gUVknaj9w6mi9GAv",
-        "ct": "r_BTxSl5Hln0SGSMDdYCT2nEcwkYPEHcyv-RhWgjQdH0tfHICy91iet12UhU0GKp86tGDAsz9omkaDrfSRntc-_Hy3BTAaRVHMUkA-Xm0sNzKTGoHk4_KtmidmJnmr36mOSt8ad2njLDWCNIqToM-VywAziSDchDz-Xp4PruaxuGe2hovyMPxbwze8AlfE7R"
+        "salt": "kxzmkp96Q9Y0BPNDk1SobwJ3wTJu3-JkOR9j4fgv5iw",
+        "nonce": "LqSt-9L2zmxGB4XD",
+        "ct": "6cxkTNZ2SzsKX0JxRvj5efz4VxQkl2kgdZ10FqrgROzPLC91byglnlwpIK7K6O-qp7teAqE1E5BPPKblBnpL6JM2XHDM3O0yDiNL-IKtE2FV8PgipKXDKHnTyX8KNTokEkoMCgrsFbCvm8o9-DviIvDE4iWxjkH_GzSnPAVvyHwTPt8Kaj4ZT5w-LqJ2qDbs"
       }
     },
     {
@@ -120,9 +147,9 @@
         "epoch": 3,
         "id": "item-1",
         "version": 2,
-        "salt": "YUZiMSokwwoYmoMA9MN2BgRuyxGW78YTPs-9W11DXPg",
-        "nonce": "KOhwCDuBVrKLZkts",
-        "ct": "Q1ZPIa7oE2JYXYE97KJZyZ3OGLykYaLghjD4Im_kTPs9cEG0gwYZpK8GraSVe6RsyKpYGZhCvDf-y6QB1RCfz3aLO2zXzHWKp4gnkUVGXmQ"
+        "salt": "3VmPfK4g2TopKtK_780sBRqufkqQRZFdPpHLal9QpkE",
+        "nonce": "evACumbuN18_cnOR",
+        "ct": "6OSrTDNW4BCCTe-3kLsfnqYxNle8IDd0cmBSvxbktUrhbZcbBentiWrgxn_R8y5lIv2wevemhJNVPjZ6qSyuKKN0y_fzREJsSaTFS9Wfygs"
       }
     },
     {
@@ -134,9 +161,9 @@
         "epoch": 3,
         "id": "item-2",
         "version": 3,
-        "salt": "sRYVS5z1OBv6QroJJhy4GU4T43fS3kwzPsvcOKEElWg",
-        "nonce": "lYB6ve5TcagqJqJX",
-        "ct": "YCV9n6xhPIQ31tcOV4r-8YXtCKwQq0Hw-LgcEQTUKBbljagFudRh0-t6sBUupvEEo7H5gaWZy3PeN5quws0Dl2p08YygUBR2bCyz6TuwfIw"
+        "salt": "teIXEscKNyZy9BGAT6VndMnRA3zshZ1KEJTNpmU5CXs",
+        "nonce": "red9w007qtIJVq68",
+        "ct": "NdAthW7QqYhw7T2qgqnyUC874yQCDdF33Dsy76z3UOO441woTZojGDQQeqkIkb5__1NZIrG1yVt1W2gRXWuRMwXX5plDPySjsMM015W53yY"
       }
     },
     {
@@ -154,9 +181,9 @@
         "epoch": 3,
         "id": "item-3",
         "version": 4,
-        "salt": "ivk9pNF06FLPdQsLNJNfCw99wiWayIaFkyBI6nNxTDU",
-        "nonce": "ZHH1K7wVtV42X54e",
-        "ct": "kMha-1hm2k0SJclU5DXAYPvC9BoO3A05jQYz3fWDX9grsYDbR4yWLcFAN7Moe8IweMGH1_VfGOp0GkWBmSCQ2PcvaILdc2Qg4WfAox7O-Jk"
+        "salt": "yvDQSrwPZEexm4DS-cN-Zmm7e_PcUZVoRCze33HjvmM",
+        "nonce": "r9mobvnuzAU4kuAo",
+        "ct": "pANvJRFUWgFndbKqPMqcl-jYgVAnKPIs9HvpwlWIQHsrHQOp3bZBvO_DIk_wSuxjOTDzW7dDDIjKvmgQMc-p4zyLpajqMYkVZSKej_SDC4U"
       }
     },
     {
@@ -168,9 +195,9 @@
         "epoch": 3,
         "id": "item-4",
         "version": 5,
-        "salt": "TzNBr1MrTysJ2GBNvRARqWsJjxFgtPt1AmeZSumEHHs",
-        "nonce": "xFPzVzuzeKhCTuZs",
-        "ct": "jG3AvS6-8NOmWM7-ZGBfVxxaBhHK6ScH1vK5_rGrsmYmOhXoP1GfsNYnoEYxCiKmJ5dxBo0fOdqOaTzTgob1vT8gGIG0zJkBqhOLLAsyAn1ga0OfBL9Ck-7ReQdLcFyjjGXTH6tHmp16QEoAoXyhW8r1-ESeL_W0axdY7JFHebCTrI4stoDZ4Jij1TECBiPzjc0vd4lkiCPL1NCU4RaRQ0G6VzAblfUUjnpYU5zmOX3SpoLTbhWiZ9WlXqtFqO6XSEsfqnOVRIHgiIh-mySpnYZ-DU00BU-g4sxkdqvXUvH9TUn_fc2if7TTHuiRQuxRlteT68SIywDw1LhkZ_YHNeFgXyptHSXR0JiLW7mZuao"
+        "salt": "mADj-TuHSgMyImwzWHJE8ec4IkZmff80stbzPpMYu_A",
+        "nonce": "fPcnq4k1vwQfpjHl",
+        "ct": "xb8K9fHIbLDjl6CsljH4hJDkmTreSkfDkl3vAFOZQJHvZ5Zqmm_nIBqMsw3BvjarNchPXhzhB3jD_qWmKrfssm1M9wZx1sFJX94mhLZX0MR5orAx7Dqi8E0Vf8Iq4QPtXryiu9HrMaZ1DtwHy-082qIXbgDSzBV58ul-peczruYim2JAPlq5k2kx7Jw3QJ2GH5Sner8YJzw2d9crdUXlWShgkSEL38EjCFGWduDO-I8cx3OLnHuVyEd0xTEWYEorTlGdvwqQ8Y0k1t34DtiBLokxvhLtXOO8zdXxbbVrrb_QI9hZ-2cl4ClEWLdYiH1Z2oxf1IBM_V0Wd4_4p2jGHHMrqQtobRRsRUurZ-QX1oQ"
       }
     }
   ],
@@ -189,9 +216,9 @@
       "vaultId": "vectors",
       "epoch": 3,
       "serial": 7,
-      "salt": "gDwYOtRBOD4YXf3j4YJy-69EFEuTGcuSyPb2WOMBLYc",
-      "nonce": "D9TiqVR1e7MUEpRL",
-      "ct": "Ia8D8aR95FmEuFRLdyGcBGvs83QOKlfT1gPZI3FHMW3rZmZAEv78Ws4q-pSaqAmJNBLWAR0e71cQCHdkkwc6EZmLmloM6krfYay5rsYv0ZtoTPvukiUiqEZ4_pfQWLTMGtgldVRRJkoa_kF1ya-6Tn7h6aDNK9GD_w19djxEyIKpUaOIg7TC3kNKrs54rXVd"
+      "salt": "3yezR-EwQCNGByMs_4b1a5OzvTXhgufcIw-0q5P0fW8",
+      "nonce": "B2zn7A-gr7JFldWw",
+      "ct": "6FegSWAU2Mac36J3lR--WcCq-ghngEUDJnG2uXoigBR8X_dvf4-FZpNU7qZjHknc5KG1WJd5VQD9Gtp8h750ddBcP_8SxElpetIPLt_fmPG7X8N_DEhRtNH0GUrcSkkScMlc0gaZhXcxCImPSvZgTpw1ibLX_Iqic8nmcFZnQh8WxWVEhkE6SGTLAsbKlxMw"
     },
     "checkpoint": {
       "v": 1,
@@ -199,8 +226,8 @@
       "vaultId": "vectors",
       "epoch": 3,
       "serial": 7,
-      "digest": "ATafgmP-j9H0TEEUeLe1uoF811S9JGZQjw8HWcjQobY"
+      "digest": "DoaFuFqwI6VckiJ6CgDbN_6jOSGhmzKCZ6v0k65dL9Q"
     },
-    "code": "VFHYC-EHGZT-H6E8C-4GA84"
+    "code": "T9X2M-6J3GW-P1NT9-X6GKV"
   }
 }

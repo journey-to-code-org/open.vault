@@ -17,6 +17,13 @@ test("the library opens the fixed vectors", async () => {
     assert.equal(await fingerprint(one.record), one.fingerprint);
     assert.equal((await unlockIdentity(one.record, { recoveryCode: one.recoveryCode })).publicKey, one.record.publicKey);
   }
+  // An identity with no passphrase at all: its passkey or its recovery code opens it.
+  const keyed = vectors.passkeyMember;
+  const passkey = { credentialId: keyed.passkey.credentialId, secret: new Uint8Array(Buffer.from(keyed.passkey.secret, "base64url")) };
+  assert.equal(keyed.record.passphrase, undefined);
+  assert.equal(await fingerprint(keyed.record), keyed.fingerprint);
+  assert.equal((await unlockIdentity(keyed.record, { passkey })).publicKey, keyed.record.publicKey);
+  assert.equal((await unlockIdentity(keyed.record, { recoveryCode: keyed.recoveryCode })).publicKey, keyed.record.publicKey);
   const me = await unlockIdentity(mikey.record, { passphrase: mikey.passphrase });
   const her = await unlockIdentity(jayanti.record, { passphrase: jayanti.passphrase });
   const mine = await openVault({ grant: vectors.grants.mikeyToMikey, identity: me, vaultId: vectors.vaultId, atLeastEpoch: vectors.epoch });
@@ -44,6 +51,10 @@ test("a separate implementation opens what the library seals", async () => {
   const byPassphrase = reference.privateKeyOf(mikey.record, { passphrase });
   assert.deepEqual(reference.privateKeyOf(mikey.record, { recoveryCode: mikey.recoveryCode }), byPassphrase);
   assert.equal(reference.fingerprint(mikey.identity.member), await fingerprint(mikey.identity.member));
+  // And by a passkey, on an identity the library made with no passphrase.
+  const passkey = { credentialId: "Y3JlZGVudGlhbC1pZA", secret: globalThis.crypto.getRandomValues(new Uint8Array(32)) };
+  const keyed = await createIdentity({ memberId: "keyed", passkey });
+  assert.deepEqual(reference.privateKeyOf(keyed.record, { passkey }), reference.privateKeyOf(keyed.record, { recoveryCode: keyed.recoveryCode }));
 
   const { vault, grant } = await createVault({ vaultId: "cross", identity: mikey.identity });
   const shared = await grantAccess({ vault, to: jayanti.identity.member });

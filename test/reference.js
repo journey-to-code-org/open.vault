@@ -63,9 +63,13 @@ function base32(bytes, bits) {
 }
 
 /** The private key (PKCS #8) from an identity record, by passphrase or recovery code. */
-export function privateKeyOf(/** @type {any} */ record, /** @type {{ passphrase?: string, recoveryCode?: string }} */ by) {
+export function privateKeyOf(/** @type {any} */ record, /** @type {{ passphrase?: string, recoveryCode?: string, passkey?: { credentialId: string, secret: Uint8Array } }} */ by) {
   const bound = [record.memberId, record.publicKey];
   if (by.recoveryCode) return openBox(recoveryBytes(by.recoveryCode), "open.vault/identity/recovery/v1", bound, record.recovery);
+  if (by.passkey) {
+    const wrapper = record.passkeys.find((/** @type {any} */ one) => one.credentialId === by.passkey.credentialId);
+    return openBox(Buffer.from(by.passkey.secret), "open.vault/identity/passkey/v1", [...bound, wrapper.credentialId], wrapper);
+  }
   const stretched = pbkdf2Sync(Buffer.from(/** @type {string} */ (by.passphrase).normalize("NFKC"), "utf8"), raw(record.passphrase.kdfSalt), record.passphrase.iterations, 32, "sha256");
   return openBox(stretched, "open.vault/identity/passphrase/v1", bound, record.passphrase);
 }
@@ -175,4 +179,23 @@ export function checkpointOf(/** @type {any} */ m) {
   const checkpoint = { v: 1, type: "checkpoint", vaultId: m.vaultId, epoch: m.epoch, serial: m.serial, digest: manifestDigest(m) };
   const digest = createHash("sha256").update(context(["open.vault/checkpoint-code/v1", m.vaultId, String(m.epoch), String(m.serial), checkpoint.digest])).digest();
   return { checkpoint, code: /** @type {string[]} */ (base32(digest, 100).match(/.{5}/g)).join("-") };
+}
+
+/** A new identity that unlocks by passkey and recovery code only, made without the library. */
+export function makePasskeyIdentity(/** @type {string} */ memberId, /** @type {string} */ credentialId, /** @type {Buffer} */ secret) {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  const publicKey = b64(ecdh.getPublicKey());
+  const pkcs8 = pkcs8Of(ecdh.getPrivateKey(), ecdh.getPublicKey());
+  const bound = [memberId, publicKey];
+  const code = randomBytes(32);
+  const record = {
+    v: 1,
+    type: "identity",
+    memberId,
+    publicKey,
+    passkeys: [{ credentialId, ...sealBox(secret, "open.vault/identity/passkey/v1", [...bound, credentialId], pkcs8) }],
+    recovery: sealBox(code, "open.vault/identity/recovery/v1", bound, pkcs8),
+  };
+  return { record, pkcs8, recoveryCode: /** @type {string[]} */ (base32(code, 256).match(/.{4}/g)).join("-") };
 }

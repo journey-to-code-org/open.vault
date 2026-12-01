@@ -8,7 +8,7 @@
 // for the tests. They protect nothing.
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { checkpointOf, fingerprint, makeGrant, makeIdentity, makeItem, makeManifest } from "../test/reference.js";
+import { checkpointOf, fingerprint, makeGrant, makeIdentity, makeItem, makeManifest, makePasskeyIdentity } from "../test/reference.js";
 
 const passphrases = { mikey: "vector passphrase for mikey", jayanti: "pässphrase with ünicode ✓ 16+" };
 const mikey = makeIdentity("mikey", passphrases.mikey);
@@ -20,6 +20,9 @@ const values = [{ name: "BREVO_API_KEY", value: "xkeysib-not-a-real-key", note: 
 const listing = Object.fromEntries(values.map((_, index) => [`item-${index}`, index + 1]));
 
 const sealedManifest = makeManifest(vaultKey, "vectors", 3, 7, listing);
+
+const passkey = { credentialId: randomBytes(20).toString("base64url"), secret: randomBytes(32) };
+const keyed = makePasskeyIdentity("keyed", passkey.credentialId, passkey.secret);
 
 const vectors = {
   about: "Test vectors for open.vault envelope format 1, made by tools/make-vectors.js with the reference implementation. Throwaway keys: they protect nothing.",
@@ -33,6 +36,12 @@ const vectors = {
     fingerprint: fingerprint(member(one)),
     record: one.record,
   })),
+  passkeyMember: {
+    passkey: { credentialId: passkey.credentialId, secret: passkey.secret.toString("base64url") },
+    recoveryCode: keyed.recoveryCode,
+    fingerprint: fingerprint(member(keyed)),
+    record: keyed.record,
+  },
   grants: {
     mikeyToMikey: makeGrant(vaultKey, "vectors", 3, member(mikey), mikey.pkcs8, member(mikey)),
     mikeyToJayanti: makeGrant(vaultKey, "vectors", 3, member(mikey), mikey.pkcs8, member(jayanti)),
@@ -41,4 +50,4 @@ const vectors = {
   manifest: { serial: 7, items: listing, sealed: sealedManifest, ...checkpointOf(sealedManifest) },
 };
 writeFileSync(new URL("../test/vectors.json", import.meta.url), JSON.stringify(vectors, null, 2) + "\n");
-console.log(`Wrote ${vectors.items.length} items, a manifest, 2 grants and 2 identities.`);
+console.log(`Wrote ${vectors.items.length} items, a manifest, 2 grants and 3 identities.`);
