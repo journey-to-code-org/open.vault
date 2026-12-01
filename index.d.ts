@@ -45,6 +45,28 @@ export interface SealedItem extends Box {
   readonly version: number;
 }
 
+/** What a vault holds, sealed: every item id and its current version. Safe to hand to a server. */
+export interface SealedManifest extends Box {
+  readonly v: 1;
+  readonly type: "manifest";
+  readonly vaultId: string;
+  readonly epoch: number;
+  /** Goes up by one with every change to the vault. */
+  readonly serial: number;
+}
+
+/**
+ * The newest manifest a device has seen. Not secret, but it must be stored
+ * on the device, where the server can't change it.
+ */
+export interface Checkpoint {
+  readonly v: 1;
+  readonly type: "checkpoint";
+  readonly vaultId: string;
+  readonly epoch: number;
+  readonly serial: number;
+}
+
 export type Credential = { readonly passphrase: string } | { readonly recoveryCode: string };
 
 export type VaultErrorCode =
@@ -59,6 +81,7 @@ export type VaultErrorCode =
   | "wrong-vault"
   | "wrong-epoch"
   | "wrong-record"
+  | "rolled-back"
   | "locked"
   | "too-large";
 
@@ -87,12 +110,29 @@ export class Vault {
   lock(): void;
 }
 
+/** An opened manifest: the ids in a vault and the current version of each. */
+export class Manifest {
+  readonly vaultId: string;
+  readonly epoch: number;
+  readonly serial: number;
+  /** How many items the vault holds. */
+  readonly size: number;
+  /** What to store on this device, in place of the checkpoint it has. */
+  readonly checkpoint: Checkpoint;
+  /** Every item id in the vault, sorted. */
+  ids(): string[];
+  /** The current version of an item, or undefined if the vault doesn't hold it. */
+  versionOf(itemId: string): number | undefined;
+}
+
 export const FORMAT_VERSION: 1;
 export const PASSPHRASE_ITERATIONS: number;
 export const MAX_PASSPHRASE_ITERATIONS: number;
 export const MIN_PASSPHRASE_LENGTH: number;
 export const MAX_ITEM_BYTES: number;
 
+/** Makes a passphrase of random words: 6 by default, up to 24. Six words are one of about 7 x 10^19. */
+export function generatePassphrase(options?: { words?: number }): string;
 /** Makes a new identity. Show `recoveryCode` to the person once; store `record`. */
 export function createIdentity(input: { memberId: string; passphrase: string }): Promise<{ record: IdentityRecord; recoveryCode: string; identity: Identity }>;
 /** Unlocks a stored identity with its passphrase or recovery code. */
@@ -106,13 +146,17 @@ export function fingerprint(member: Member): Promise<string>;
 
 /** Makes a new vault with one member. Store `grant`. */
 export function createVault(input: { vaultId: string; identity: Identity }): Promise<{ vault: Vault; grant: Grant }>;
-/** Opens a vault from the grant addressed to this identity. `trusted` lists members whose fingerprints were checked. */
-export function openVault(input: { grant: Grant; identity: Identity; trusted?: readonly Member[]; vaultId?: string; atLeastEpoch?: number }): Promise<Vault>;
+/** Opens a vault from the grant addressed to this identity. `trusted` lists members whose fingerprints were checked; `checkpoint` is what this device stored last. */
+export function openVault(input: { grant: Grant; identity: Identity; trusted?: readonly Member[]; vaultId?: string; atLeastEpoch?: number; checkpoint?: Checkpoint | null }): Promise<Vault>;
 /** A grant of this vault's key for another member. Check their fingerprint first. */
 export function grantAccess(input: { vault: Vault; to: Member }): Promise<Grant>;
 /** Replaces the vault key. Answers the new vault and a grant for each member who stays, the caller's first. */
 export function rotateVault(input: { vault: Vault; members: readonly Member[] }): Promise<{ vault: Vault; grants: Grant[] }>;
 /** Seals a JSON value into the vault. */
 export function seal(vault: Vault, item: { id: string; version: number; value: unknown }): Promise<SealedItem>;
-/** Opens a sealed item and answers its value. */
-export function open(vault: Vault, sealed: SealedItem, expect: { id: string; version?: number }): Promise<unknown>;
+/** Opens a sealed item and answers its value. Pass the vault's opened manifest so an older or removed copy is refused. */
+export function open(vault: Vault, sealed: SealedItem, expect: { id: string; version?: number; manifest?: Manifest }): Promise<unknown>;
+/** Records a change to what the vault holds. `previous` is the manifest it follows, or null for the first. Store `sealed`; save `manifest.checkpoint` on the device. */
+export function updateManifest(vault: Vault, previous: Manifest | null, changes?: { set?: Readonly<Record<string, number>> | ReadonlyMap<string, number>; remove?: readonly string[] }): Promise<{ sealed: SealedManifest; manifest: Manifest }>;
+/** Opens the vault's manifest, refusing one older than the checkpoint. Pass null only on a device that has never opened this vault's manifest. */
+export function openManifest(vault: Vault, sealed: SealedManifest, expect: { checkpoint: Checkpoint | null }): Promise<Manifest>;

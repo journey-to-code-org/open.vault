@@ -9,12 +9,14 @@ import { concat, fromBase64Url, fromUtf8, randomBytes, toBase64Url, uint32, utf8
 import { count, envelope, FORMAT, id, MAX_EPOCH, member as readMember, PUBLIC_KEY_BYTES, sameMember } from "./check.js";
 import { refuse } from "./errors.js";
 import { Identity, privateKeyOf } from "./identity.js";
+import { changedListing, decodeListing, encodeListing, isBehind, listingOf, Manifest, nextSerial, readCheckpoint } from "./manifest.js";
 import { openBox, sealBox, secretKey } from "./seal.js";
 
 const subtle = globalThis.crypto.subtle;
 const CURVE = { name: "ECDH", namedCurve: "P-256" };
 const GRANT_PURPOSE = "open.vault/grant/v1";
 const ITEM_PURPOSE = "open.vault/item/v1";
+const MANIFEST_PURPOSE = "open.vault/manifest/v1";
 const VAULT_KEY_BYTES = 32;
 /** The largest value an item may hold, as JSON text in UTF-8. */
 export const MAX_ITEM_BYTES = 256 * 1024;
@@ -25,6 +27,8 @@ const PAD_TO = 64;
  * @typedef {import("./seal.js").Box} Box
  * @typedef {{ v: 1, type: "grant", vaultId: string, epoch: number, from: Member, to: Member, ephemeralKey: string } & Box} Grant
  * @typedef {{ v: 1, type: "item", vaultId: string, epoch: number, id: string, version: number } & Box} SealedItem
+ * @typedef {{ v: 1, type: "manifest", vaultId: string, epoch: number, serial: number } & Box} SealedManifest
+ * @typedef {import("./manifest.js").Checkpoint} Checkpoint
  * @typedef {{ key: CryptoKey, grant: Grant, identity: Identity }} VaultState
  */
 
@@ -175,10 +179,12 @@ async function freshVault(vaultId, epoch, identity, others) {
  * says where a vault key came from. A grant this identity made for itself
  * is always trusted.
  *
- * `vaultId` is the vault the caller means to open, and `atLeastEpoch` the
- * newest epoch this device has seen, if it remembers one: a server that
- * hands back an older grant after the key was replaced is then refused.
- * @param {{ grant: Grant, identity: Identity, trusted?: readonly Member[], vaultId?: string, atLeastEpoch?: number }} input
+ * `checkpoint` is what this device stored from the last manifest it opened
+ * (see `openManifest`). A server that hands back a grant for a vault key
+ * that has since been replaced is then refused. Without a checkpoint,
+ * `vaultId` names the vault the caller means to open and `atLeastEpoch`
+ * the newest epoch this device has seen, to the same end.
+ * @param {{ grant: Grant, identity: Identity, trusted?: readonly Member[], vaultId?: string, atLeastEpoch?: number, checkpoint?: Checkpoint | null }} input
  * @returns {Promise<Vault>}
  */
 export async function openVault(input) {
@@ -192,6 +198,11 @@ export async function openVault(input) {
   }
   if (input.vaultId !== undefined && grant.vaultId !== id(input.vaultId, "The vault id")) return refuse("wrong-vault", "That grant is for a different vault.");
   if (input.atLeastEpoch !== undefined && grant.epoch < count(input.atLeastEpoch, "The newest epoch seen")) return refuse("wrong-epoch", "That grant is for a vault key that has since been replaced.");
+  if (input.checkpoint !== undefined && input.checkpoint !== null) {
+    const checkpoint = readCheckpoint(input.checkpoint);
+    if (grant.vaultId !== checkpoint.vaultId) return refuse("wrong-vault", "That grant is for a different vault than the checkpoint.");
+    if (grant.epoch < checkpoint.epoch) return refuse("rolled-back", "That grant is for a vault key that has since been replaced.");
+  }
   const vaultKey = await vaultKeyFrom(grant, identity);
   try {
     return new Vault(grant.vaultId, grant.epoch, { key: await secretKey(vaultKey), grant, identity });
@@ -296,12 +307,14 @@ export async function seal(vault, item) {
 
 /**
  * Opens a sealed item and answers its value. Say which record you asked
- * for with `expect.id`, and which version if you know it: an item that is
- * really a different record, or an older version than the one you last
- * saw, is then refused.
+ * for with `expect.id`, and pass the vault's opened manifest as
+ * `expect.manifest`: an item that is really a different record, an older
+ * copy of this one, or one that was removed from the vault is then
+ * refused. Without a manifest, `expect.version` does the same for a
+ * version the caller remembers itself.
  * @param {Vault} vault
  * @param {SealedItem} sealed
- * @param {{ id: string, version?: number }} expect
+ * @param {{ id: string, version?: number, manifest?: Manifest }} expect
  * @returns {Promise<unknown>}
  */
 export async function open(vault, sealed, expect) {
@@ -316,6 +329,12 @@ export async function open(vault, sealed, expect) {
   if (epoch !== vault.epoch) return refuse("wrong-epoch", "That item was sealed under a different vault key.");
   if (itemId !== wantedId) return refuse("wrong-record", "That item is not the record asked for.");
   if (expect.version !== undefined && version !== count(expect.version, "The expected item version")) return refuse("wrong-record", "That item is not the version asked for.");
+  if (expect.manifest !== undefined) {
+    const listed = listedIn(expect.manifest, vault).get(itemId);
+    if (listed === undefined) return refuse("wrong-record", "That item is not in the vault's manifest: it was removed, or never added.");
+    if (version < listed) return refuse("rolled-back", "That is an older copy of the item than the manifest lists.");
+    if (version > listed) return refuse("wrong-record", "That item is newer than the manifest lists. Open the newest manifest first.");
+  }
   const padded = await openBox(state.key, ITEM_PURPOSE, itemContext(vaultId, epoch, itemId, version), /** @type {Box} */ (/** @type {unknown} */ (sent)), MAX_ITEM_BYTES + 4 + PAD_TO);
   const text = padded ? unpad(padded) : null;
   if (!text) return refuse("open-failed", "That item could not be opened.");
@@ -325,5 +344,107 @@ export async function open(vault, sealed, expect) {
     return refuse("open-failed", "That item could not be opened.");
   } finally {
     wipe(padded);
+  }
+}
+
+/** What a manifest binds. */
+const manifestContext = (/** @type {string} */ vaultId, /** @type {number} */ epoch, /** @type {number} */ serial) => [vaultId, String(epoch), String(serial)];
+
+/**
+ * An opened manifest's listing, once it is known to describe this vault
+ * under this vault key.
+ * @param {Manifest} manifest @param {Vault} vault
+ */
+function listedIn(manifest, vault) {
+  const listing = listingOf(manifest);
+  if (manifest.vaultId !== vault.vaultId) return refuse("wrong-vault", "That manifest belongs to a different vault.");
+  if (manifest.epoch !== vault.epoch) return refuse("wrong-epoch", "That manifest was sealed under a different vault key.");
+  return listing;
+}
+
+/**
+ * Records a change to what the vault holds. Answers the manifest to store
+ * in place of the old one, and the same manifest opened; save its
+ * `checkpoint` on this device.
+ *
+ * `previous` is the opened manifest this change follows, or null for a
+ * vault that has never had one. `changes.set` gives each new or changed
+ * item's id and its new version; `changes.remove` lists ids deleted from
+ * the vault. Call this for every change, after sealing the items: an item
+ * the manifest doesn't list, or lists at another version, won't open
+ * against it.
+ *
+ * After `rotateVault`, pass the new vault and the old vault's manifest.
+ * Set every item as it is sealed again under the new key; its version may
+ * stay the same then, and at no other time.
+ *
+ * Two members who change the vault at once both make the same serial. The
+ * server must store a manifest only if its serial is one more than the
+ * stored one's, and the member who loses opens the winner's and tries again.
+ * @param {Vault} vault
+ * @param {Manifest | null} previous
+ * @param {{ set?: Readonly<Record<string, number>> | ReadonlyMap<string, number>, remove?: readonly string[] }} [changes]
+ * @returns {Promise<{ sealed: SealedManifest, manifest: Manifest }>}
+ */
+export async function updateManifest(vault, previous, changes) {
+  const state = stateOf(vault);
+  if (previous === undefined) return refuse("invalid-argument", "Pass the manifest this change follows, or null if the vault has never had one.");
+  /** @type {ReadonlyMap<string, number>} */
+  let before = new Map();
+  let serial = 0;
+  let sameKey = true;
+  if (previous !== null) {
+    before = listingOf(previous);
+    if (previous.vaultId !== vault.vaultId) return refuse("wrong-vault", "That manifest belongs to a different vault.");
+    if (previous.epoch > vault.epoch) return refuse("wrong-epoch", "That manifest was sealed under a newer vault key than this vault holds.");
+    serial = previous.serial;
+    sameKey = previous.epoch === vault.epoch;
+  }
+  const manifest = new Manifest(vault.vaultId, vault.epoch, nextSerial(serial), changedListing(before, sameKey, changes));
+  const text = utf8(encodeListing(listingOf(manifest)));
+  if (text.length > MAX_ITEM_BYTES) return refuse("too-large", `A manifest holds at most ${MAX_ITEM_BYTES} bytes.`);
+  const box = await sealBox(state.key, MANIFEST_PURPOSE, manifestContext(manifest.vaultId, manifest.epoch, manifest.serial), pad(text));
+  return { sealed: { v: FORMAT, type: "manifest", vaultId: manifest.vaultId, epoch: manifest.epoch, serial: manifest.serial, ...box }, manifest };
+}
+
+/**
+ * Opens the vault's manifest. `expect.checkpoint` is what this device
+ * stored from the last manifest it opened, or null if it has never opened
+ * one for this vault: a manifest older than the checkpoint is refused, so
+ * a server can't present an earlier state of the vault as the current one.
+ * Save the answer's `checkpoint` on this device afterwards.
+ *
+ * A device with no checkpoint has nothing to compare against and takes the
+ * first manifest it is given. Pass null only then.
+ * @param {Vault} vault
+ * @param {SealedManifest} sealed
+ * @param {{ checkpoint: Checkpoint | null }} expect
+ * @returns {Promise<Manifest>}
+ */
+export async function openManifest(vault, sealed, expect) {
+  const state = stateOf(vault);
+  const sent = envelope(sealed, "manifest");
+  const vaultId = id(sent["vaultId"], "The manifest's vault id", "malformed");
+  const epoch = count(sent["epoch"], "The manifest's epoch", "malformed");
+  const serial = count(sent["serial"], "The manifest's serial", "malformed");
+  if (expect?.checkpoint === undefined) return refuse("invalid-argument", "Pass the checkpoint this device stored, or null if it has never opened this vault's manifest.");
+  const checkpoint = expect.checkpoint === null ? null : readCheckpoint(expect.checkpoint);
+  if (vaultId !== vault.vaultId) return refuse("wrong-vault", "That manifest belongs to a different vault.");
+  if (checkpoint && checkpoint.vaultId !== vaultId) return refuse("wrong-vault", "That checkpoint belongs to a different vault.");
+  if (epoch !== vault.epoch) return refuse("wrong-epoch", "That manifest was sealed under a different vault key.");
+  if (checkpoint && isBehind(epoch, serial, checkpoint)) return refuse("rolled-back", "That manifest is older than one this device has already seen.");
+  const padded = await openBox(state.key, MANIFEST_PURPOSE, manifestContext(vaultId, epoch, serial), /** @type {Box} */ (/** @type {unknown} */ (sent)), MAX_ITEM_BYTES + 4 + PAD_TO);
+  const text = padded ? unpad(padded) : null;
+  const listing = text ? decodeListing(utf8Text(text)) : null;
+  if (!listing) return refuse("open-failed", "That manifest could not be opened.");
+  return new Manifest(vaultId, epoch, serial, listing);
+}
+
+/** @param {Uint8Array} bytes */
+function utf8Text(bytes) {
+  try {
+    return fromUtf8(bytes);
+  } catch {
+    return "";
   }
 }

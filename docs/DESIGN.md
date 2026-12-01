@@ -67,6 +67,7 @@ supply the same strings, or it does not open.
 | Private key, by recovery code | `open.vault/identity/recovery/v1` | the code's 32 bytes | member id, public key |
 | Grant | `open.vault/grant/v1` | two ECDH results, joined | vault id, epoch, sender id, sender key, recipient id, recipient key, one-time key |
 | Item | `open.vault/item/v1` | vault key | vault id, epoch, item id, version |
+| Manifest | `open.vault/manifest/v1` | vault key | vault id, epoch, serial |
 
 ## Identity
 
@@ -89,6 +90,14 @@ either makes the record unopenable. The record's `iterations` must be from
 for enough to hang the page.
 
 There is always a recovery box. It can be replaced, not removed.
+
+**Generated passphrases.** `generatePassphrase` picks words from the 2,048
+of the BIP-39 English list. `crypto.getRandomValues` fills one 16-bit value
+per word and the low 11 bits choose the word; 2,048 is 2^11, so every word
+is equally likely. Six words, the fewest it will make, are one of 2^66
+passphrases, about 7 x 10^19, and each guess at one costs an attacker
+600,000 rounds of PBKDF2. The test suite checks the list against the
+SHA-256 of the published file.
 
 ## Fingerprint
 
@@ -141,12 +150,62 @@ padded before sealing: a 4-byte big-endian length, the bytes, then zeros up
 to the next multiple of 64. On opening, the length and the zero padding are
 checked.
 
+## Manifest and checkpoint
+
+A sealed item is genuine wherever and whenever it is served. Nothing in it
+says it is still the current copy, or that the item still exists. The
+manifest says so.
+
+```text
+plaintext = {"items":{"<item id>":<version>,...}}   padded as an item is
+manifest  = seal(vault key, "open.vault/manifest/v1",
+                 bound = [vault id, epoch, serial], plaintext)
+```
+
+There is one manifest per vault. It lists every item id the vault holds and
+that item's current version. `serial` starts at 1 and each change to the
+vault makes a new manifest with the next serial: `updateManifest` takes the
+opened manifest it follows and will not make one whose listing goes
+backwards. Under the same vault key an item's version must go up when it is
+set again, because two values with one id and version would both open
+against the same manifest. Under a new key, after a rotation, the version
+may stay the same: the epoch already tells the two copies apart.
+
+A **checkpoint** is `{ vault id, epoch, serial }` from the last manifest a
+device opened. It is not sealed and not secret. The device keeps it, and:
+
+- `openVault` refuses a grant whose epoch is lower than the checkpoint's.
+- `openManifest` refuses a manifest that is behind the checkpoint: a lower
+  epoch, or the same epoch and a lower serial. It must be told the
+  checkpoint, or told there is none; it has no default.
+- `open`, given the opened manifest, refuses an item the manifest doesn't
+  list, and one whose version is not the listed version.
+
+So a device that has seen manifest n opens only state n or later, and
+within a manifest an item opens only at its listed version. A deleted item
+is not listed, so its old copy no longer opens. The listing also says what
+the server should have returned, so the app can tell when an item was
+withheld.
+
+Anyone holding the vault key can make a manifest, as they can an item. A
+removed member can make them only under the old key, and a device whose
+checkpoint has reached the new epoch refuses those.
+
+Two members who change the vault at the same time both make serial n + 1.
+The library can't settle that; the server must store a manifest only if its
+serial is one more than the one it holds, and the member who loses must
+open the winner's manifest and make their change again on top of it.
+
 ## What this protects against
 
 - **A server, or anyone with its database or backups, reading** secrets,
   names or anything else inside an item.
 - **A server changing** an item, or passing one record off as another, or
   as another version, epoch or vault.
+- **A server rolling back**: serving an older copy of an item, an older
+  manifest or an older grant, leaving an item out unnoticed, or bringing
+  back a deleted one. This holds for a device that has stored a checkpoint
+  and for an app that opens items against the manifest.
 - **A server planting** an item or a vault key of its own.
 - **A server swapping a member's public key**, once fingerprints have been
   compared.
@@ -164,13 +223,26 @@ checked.
   JavaScript, it can send JavaScript that captures the passphrase. This
   library protects stored data and everything that reads it; it does not
   make a taken-over web server safe.
-- **A weak passphrase.** PBKDF2 is not memory-hard, and Web Crypto offers
-  nothing that is. Anyone with a copy of an identity record can guess
-  passphrases offline, at 600,000 SHA-256 rounds a guess. A long passphrase
-  is the defence.
-- **Rollback, unless the app remembers.** The server can return an older
-  genuine item, or an older genuine grant. The library refuses them only
-  when told the version or epoch to expect.
+- **A passphrase someone thought up.** PBKDF2 is not memory-hard, and it
+  is the only passphrase function Web Crypto offers everywhere this library
+  runs. Anyone with a copy of
+  an identity record can guess passphrases offline, at 600,000 SHA-256
+  rounds a guess. A passphrase from `generatePassphrase` is out of reach of
+  that; one a person chose is only as strong as it is long and unusual, and
+  the library can't tell the difference beyond its length.
+- **Rollback on a device with no checkpoint.** A device that has never
+  opened the vault, or has lost its storage, takes the first manifest it is
+  given, however old. So does an app that doesn't use the manifest: the
+  library then refuses old copies only when told the version or epoch to
+  expect.
+- **A device that hasn't seen a rotation yet.** Until a device opens a
+  manifest under the new key, its checkpoint still names the old epoch, and
+  a server working with a removed member could keep serving it state made
+  under the old key.
+- **Different members shown different histories.** If two members both make
+  serial n, the server can show each of them their own and neither device
+  can tell. A checkpoint orders what one device has seen; it does not
+  compare devices.
 - **Withholding.** The server can refuse to return anything, or delete it.
 - **A removed member's memory.** They saw what they saw. After a rotation,
   old items stay readable to them until the app has re-sealed and deleted

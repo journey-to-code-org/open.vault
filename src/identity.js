@@ -9,6 +9,7 @@ import { fromBase32, fromBase64Url, grouped, randomBytes, toBase32, toBase64Url,
 import { envelope, FORMAT, id, member as readMember, publicKey as readPublicKey } from "./check.js";
 import { refuse } from "./errors.js";
 import { openBox, readBox, sealBox, secretKey } from "./seal.js";
+import { WORDS } from "./words.js";
 
 const subtle = globalThis.crypto.subtle;
 const CURVE = { name: "ECDH", namedCurve: "P-256" };
@@ -24,6 +25,8 @@ export const MAX_PASSPHRASE_ITERATIONS = 10_000_000;
 /** PBKDF2 is cheap to guess at on graphics cards, so short passphrases are refused. */
 export const MIN_PASSPHRASE_LENGTH = 16;
 const MAX_PASSPHRASE_LENGTH = 1024;
+const PASSPHRASE_WORDS = 6;
+const MAX_PASSPHRASE_WORDS = 24;
 const KDF_SALT_BYTES = 16;
 const RECOVERY_BYTES = 32;
 const MAX_PRIVATE_KEY_BYTES = 512;
@@ -76,6 +79,29 @@ function cleanPassphrase(passphrase) {
   if (length < MIN_PASSPHRASE_LENGTH) return refuse("passphrase-too-short", `The passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`);
   if (length > MAX_PASSPHRASE_LENGTH) return refuse("invalid-argument", `The passphrase must be at most ${MAX_PASSPHRASE_LENGTH} characters.`);
   return clean;
+}
+
+/**
+ * Makes a passphrase of random words, for the person to write down or keep
+ * in a password manager. A passphrase someone thinks up is the weakest part
+ * of an identity; one made here is not guessable. Each word is one of
+ * 2,048, picked with 11 bits from the system's random source, so six words
+ * are one of about 7 x 10^19 passphrases.
+ * @param {{ words?: number }} [options] how many words: 6 (the default) to 24
+ * @returns {string} lowercase words with single spaces between
+ */
+export function generatePassphrase(options) {
+  const words = options?.words === undefined ? PASSPHRASE_WORDS : options.words;
+  if (typeof words !== "number" || !Number.isSafeInteger(words) || words < PASSPHRASE_WORDS || words > MAX_PASSPHRASE_WORDS) {
+    return refuse("invalid-argument", `A generated passphrase has ${PASSPHRASE_WORDS} to ${MAX_PASSPHRASE_WORDS} words.`);
+  }
+  const picks = globalThis.crypto.getRandomValues(new Uint16Array(words));
+  try {
+    // 2,048 is 2^11, so the low 11 bits of each pick choose a word evenly.
+    return Array.from(picks, (pick) => WORDS[pick & 0x7ff]).join(" ");
+  } finally {
+    picks.fill(0);
+  }
 }
 
 /**

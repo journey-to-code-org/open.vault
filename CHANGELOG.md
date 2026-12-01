@@ -7,6 +7,22 @@ version number, in every envelope's `v`.
 
 ## [Unreleased]
 
+Envelope format 1 gains one envelope type, the manifest. Everything written
+by 0.1.0 still opens.
+
+### Added
+
+- **Manifests and checkpoints**, against rollback. `updateManifest` seals a
+  list of every item in the vault and its current version, with a serial
+  that goes up on every change. `openManifest` refuses one older than the
+  checkpoint a device stored, and `open` takes the opened manifest and
+  refuses an older copy of an item, a removed item, or one never listed.
+  `openVault` takes the checkpoint too, in place of `atLeastEpoch`.
+- **`generatePassphrase`** makes a passphrase of six or more random words
+  from the BIP-39 English list.
+- A new error code, `rolled-back`.
+- The fixed vectors and the second implementation cover the manifest.
+
 ## [0.1.0] - 2026-12-01
 
 First version. Envelope format 1.

@@ -146,3 +146,21 @@ export function fingerprint(member) {
   const digest = createHash("sha256").update(context(["open.vault/fingerprint/v1", member.memberId, member.publicKey])).digest();
   return /** @type {string[]} */ (base32(digest, 100).match(/.{5}/g)).join("-");
 }
+
+const manifestBound = (/** @type {any} */ m) => [m.vaultId, String(m.epoch), String(m.serial)];
+
+/** A manifest's listing, id to version, given the vault key. */
+export function listingOf(/** @type {any} */ manifest, /** @type {Buffer} */ vaultKey) {
+  const padded = openBox(vaultKey, "open.vault/manifest/v1", manifestBound(manifest), manifest);
+  return JSON.parse(padded.subarray(4, 4 + padded.readUInt32BE(0)).toString("utf8")).items;
+}
+
+/** A sealed manifest, made without the library. */
+export function makeManifest(/** @type {Buffer} */ vaultKey, /** @type {string} */ vaultId, /** @type {number} */ epoch, /** @type {number} */ serial, /** @type {Record<string, number>} */ items) {
+  const text = Buffer.from(JSON.stringify({ items }), "utf8");
+  const padded = Buffer.alloc(Math.ceil((4 + text.length) / 64) * 64);
+  padded.writeUInt32BE(text.length);
+  text.copy(padded, 4);
+  const head = { v: 1, type: "manifest", vaultId, epoch, serial };
+  return { ...head, ...sealBox(vaultKey, "open.vault/manifest/v1", manifestBound(head), padded) };
+}
