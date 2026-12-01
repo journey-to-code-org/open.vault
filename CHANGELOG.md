@@ -7,6 +7,11 @@ version number, in every envelope's `v`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+The first version on npm, as `@journey-to-code/open.vault`. The bare name
+is too close to a package someone else already holds there.
+
 Envelope format 1 gains one envelope type, the manifest, and identity
 records gain optional passkey boxes. Everything written by 0.1.0 still
 opens. A record with no passphrase box is not readable by 0.1.0.

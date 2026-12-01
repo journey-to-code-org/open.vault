@@ -21,7 +21,13 @@ only ciphertext.
 
 ## Install
 
-Not on npm yet. Install from GitHub, pinned to a commit:
+```sh
+npm install --save-exact @journey-to-code/open.vault
+```
+
+Pin the exact version. This is the code that handles your keys, so a new
+version should arrive because you chose it, not because a range allowed it.
+To pin a commit instead, install from GitHub:
 
 ```sh
 npm install github:journey-to-code-org/open.vault#<commit>
@@ -43,7 +49,7 @@ npm install github:journey-to-code-org/open.vault#<commit>
 ## Use
 
 ```js
-import { generatePassphrase, createIdentity, unlockIdentity, fingerprint, createVault, openVault, grantAccess, seal, open, updateManifest, openManifest, rekeyVault, lockWhenIdle } from "open.vault";
+import { generatePassphrase, createIdentity, unlockIdentity, fingerprint, createVault, openVault, grantAccess, seal, open, updateManifest, openManifest, rekeyVault, lockWhenIdle } from "@journey-to-code/open.vault";
 
 // Each person, once, on their own device.
 const passphrase = generatePassphrase(); // six random words, for them to keep
