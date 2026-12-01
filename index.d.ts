@@ -20,8 +20,19 @@ export interface IdentityRecord {
   readonly type: "identity";
   readonly memberId: string;
   readonly publicKey: string;
-  readonly passphrase: Box & { readonly kdf: "pbkdf2-sha256"; readonly iterations: number; readonly kdfSalt: string };
+  /** Absent on an identity that unlocks by passkey only. */
+  readonly passphrase?: Box & { readonly kdf: "pbkdf2-sha256"; readonly iterations: number; readonly kdfSalt: string };
+  /** One box for each passkey that unlocks this identity. Absent when there are none. */
+  readonly passkeys?: readonly (Box & { readonly credentialId: string })[];
   readonly recovery: Box;
+}
+
+/** A passkey as the app got it from WebAuthn. */
+export interface Passkey {
+  /** The credential's id, base64url, as WebAuthn gives it in `credential.id`. */
+  readonly credentialId: string;
+  /** The 32 bytes from `prf.results.first`. The library copies them; wipe yours. */
+  readonly secret: Uint8Array | ArrayBuffer;
 }
 
 /** The vault key, sealed for one member by another. Safe to hand to a server. */
@@ -65,9 +76,11 @@ export interface Checkpoint {
   readonly vaultId: string;
   readonly epoch: number;
   readonly serial: number;
+  /** Names the one sealed manifest the device opened. */
+  readonly digest: string;
 }
 
-export type Credential = { readonly passphrase: string } | { readonly recoveryCode: string };
+export type Credential = { readonly passphrase: string } | { readonly recoveryCode: string } | { readonly passkey: Passkey };
 
 export type VaultErrorCode =
   | "invalid-argument"
@@ -82,6 +95,7 @@ export type VaultErrorCode =
   | "wrong-epoch"
   | "wrong-record"
   | "rolled-back"
+  | "forked"
   | "locked"
   | "too-large";
 
@@ -115,6 +129,8 @@ export class Manifest {
   readonly vaultId: string;
   readonly epoch: number;
   readonly serial: number;
+  /** Names the one sealed manifest this was opened from. */
+  readonly digest: string;
   /** How many items the vault holds. */
   readonly size: number;
   /** What to store on this device, in place of the checkpoint it has. */
@@ -133,17 +149,29 @@ export const MAX_ITEM_BYTES: number;
 
 /** Makes a passphrase of random words: 6 by default, up to 24. Six words are one of about 7 x 10^19. */
 export function generatePassphrase(options?: { words?: number }): string;
-/** Makes a new identity. Show `recoveryCode` to the person once; store `record`. */
-export function createIdentity(input: { memberId: string; passphrase: string }): Promise<{ record: IdentityRecord; recoveryCode: string; identity: Identity }>;
-/** Unlocks a stored identity with its passphrase or recovery code. */
+/** What to pass WebAuthn as `extensions.prf.eval.first`, at registration and at every sign-in. */
+export function passkeyPrfInput(): Uint8Array;
+/** Makes a new identity from a passphrase, a passkey, or both. Show `recoveryCode` to the person once; store `record`. */
+export function createIdentity(input: { memberId: string; passphrase?: string; passkey?: Passkey }): Promise<{ record: IdentityRecord; recoveryCode: string; identity: Identity }>;
+/** Lets a passkey unlock this identity as well. Answers the record to store in place of the old one. */
+export function addPasskey(record: IdentityRecord, credential: Credential, passkey: Passkey): Promise<IdentityRecord>;
+/** Takes a passkey's box out of the record. Refuses the last way in besides the recovery code. */
+export function removePasskey(record: IdentityRecord, credentialId: string): IdentityRecord;
+/** Takes the passphrase's box out of the record, once a passkey unlocks it. Copies of the record made earlier still hold it. */
+export function removePassphrase(record: IdentityRecord): IdentityRecord;
+/** Unlocks a stored identity with its passphrase, a passkey or its recovery code. */
 export function unlockIdentity(record: IdentityRecord, credential: Credential): Promise<Identity>;
-/** Sets a new passphrase. Answers the record to store in place of the old one. */
+/** Sets a new passphrase, or a first one. Answers the record to store in place of the old one. */
 export function changePassphrase(record: IdentityRecord, credential: Credential, newPassphrase: string): Promise<IdentityRecord>;
 /** Makes a new recovery code; the old one stops working once the new record replaces the old. */
 export function replaceRecoveryCode(record: IdentityRecord, credential: Credential): Promise<{ record: IdentityRecord; recoveryCode: string }>;
 /** A short code two people compare before one trusts the other's key. */
 export function fingerprint(member: Member): Promise<string>;
 
+/** A short code for a vault's state as a device last saw it, for two people to compare. */
+export function checkpointCode(checkpoint: Checkpoint): Promise<string>;
+/** Locks identities and vaults after `afterMs` without a `touch()`, and when the page is put away. */
+export function lockWhenIdle(input: { lock: readonly (Identity | Vault)[]; afterMs: number; onLock?: () => void; onPageHide?: boolean }): { touch(): void; lockNow(): void; stop(): void; readonly active: boolean };
 /** Makes a new vault with one member. Store `grant`. */
 export function createVault(input: { vaultId: string; identity: Identity }): Promise<{ vault: Vault; grant: Grant }>;
 /** Opens a vault from the grant addressed to this identity. `trusted` lists members whose fingerprints were checked; `checkpoint` is what this device stored last. */
@@ -152,11 +180,13 @@ export function openVault(input: { grant: Grant; identity: Identity; trusted?: r
 export function grantAccess(input: { vault: Vault; to: Member }): Promise<Grant>;
 /** Replaces the vault key. Answers the new vault and a grant for each member who stays, the caller's first. */
 export function rotateVault(input: { vault: Vault; members: readonly Member[] }): Promise<{ vault: Vault; grants: Grant[] }>;
+/** Replaces the vault key and moves every item and the manifest to it, in one call. `exposed` lists the items the old key could open. */
+export function rekeyVault(input: { vault: Vault; members: readonly Member[]; manifest: Manifest | null; items: readonly SealedItem[] }): Promise<{ vault: Vault; grants: Grant[]; items: SealedItem[]; sealed: SealedManifest; manifest: Manifest; exposed: string[] }>;
 /** Seals a JSON value into the vault. */
 export function seal(vault: Vault, item: { id: string; version: number; value: unknown }): Promise<SealedItem>;
 /** Opens a sealed item and answers its value. Pass the vault's opened manifest so an older or removed copy is refused. */
 export function open(vault: Vault, sealed: SealedItem, expect: { id: string; version?: number; manifest?: Manifest }): Promise<unknown>;
 /** Records a change to what the vault holds. `previous` is the manifest it follows, or null for the first. Store `sealed`; save `manifest.checkpoint` on the device. */
 export function updateManifest(vault: Vault, previous: Manifest | null, changes?: { set?: Readonly<Record<string, number>> | ReadonlyMap<string, number>; remove?: readonly string[] }): Promise<{ sealed: SealedManifest; manifest: Manifest }>;
-/** Opens the vault's manifest, refusing one older than the checkpoint. Pass null only on a device that has never opened this vault's manifest. */
+/** Opens the vault's manifest, refusing one older than the checkpoint, or a different one with the checkpoint's serial. Pass null only on a device that has never opened this vault's manifest. */
 export function openManifest(vault: Vault, sealed: SealedManifest, expect: { checkpoint: Checkpoint | null }): Promise<Manifest>;

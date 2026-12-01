@@ -65,6 +65,7 @@ supply the same strings, or it does not open.
 | --- | --- | --- | --- |
 | Private key, by passphrase | `open.vault/identity/passphrase/v1` | PBKDF2 output | member id, public key |
 | Private key, by recovery code | `open.vault/identity/recovery/v1` | the code's 32 bytes | member id, public key |
+| Private key, by passkey | `open.vault/identity/passkey/v1` | the passkey's 32 bytes | member id, public key, credential id |
 | Grant | `open.vault/grant/v1` | two ECDH results, joined | vault id, epoch, sender id, sender key, recipient id, recipient key, one-time key |
 | Item | `open.vault/item/v1` | vault key | vault id, epoch, item id, version |
 | Manifest | `open.vault/manifest/v1` | vault key | vault id, epoch, serial |
@@ -90,6 +91,21 @@ either makes the record unopenable. The record's `iterations` must be from
 for enough to hang the page.
 
 There is always a recovery box. It can be replaced, not removed.
+
+**Passkeys.** A record may also hold up to 16 passkey boxes, and may then
+have no passphrase box. The secret for a passkey box is the 32 bytes the
+passkey's authenticator answers with through the WebAuthn PRF extension
+when asked with the fixed input `open.vault/identity/passkey/v1` (as UTF-8
+bytes). The library does not call WebAuthn: the app does, and passes the
+bytes in. They are random to anyone without the authenticator, so they are
+used as the box's secret directly, as a recovery code's bytes are, with no
+stretching. Each box binds its credential id as well, so a box can't be
+relabelled as another passkey's.
+
+A record with a passkey box and no passphrase box holds nothing that can be
+guessed. Taking the passphrase box out of a record that had one helps only
+against copies made afterwards: the private key is unchanged, and an
+earlier copy of the record still opens it with the old passphrase.
 
 **Generated passphrases.** `generatePassphrase` picks words from the 2,048
 of the BIP-39 English list. `crypto.getRandomValues` fills one 16-bit value
@@ -171,13 +187,25 @@ set again, because two values with one id and version would both open
 against the same manifest. Under a new key, after a rotation, the version
 may stay the same: the epoch already tells the two copies apart.
 
-A **checkpoint** is `{ vault id, epoch, serial }` from the last manifest a
-device opened. It is not sealed and not secret. The device keeps it, and:
+A **checkpoint** is `{ vault id, epoch, serial, digest }` from the last
+manifest a device opened, where
+
+```text
+digest = SHA-256(context(["open.vault/checkpoint/v1", vault id, epoch,
+                          serial, salt, nonce, ct]))
+```
+
+names the one sealed manifest: each is sealed with a fresh salt and nonce,
+so two made separately never share a digest, even with the same listing.
+The checkpoint is not sealed and not secret. The device keeps it, and:
 
 - `openVault` refuses a grant whose epoch is lower than the checkpoint's.
 - `openManifest` refuses a manifest that is behind the checkpoint: a lower
   epoch, or the same epoch and a lower serial. It must be told the
   checkpoint, or told there is none; it has no default.
+- `openManifest` refuses a manifest with the checkpoint's epoch and serial
+  and a different digest, as `forked`: a second manifest under a serial
+  this device has already seen.
 - `open`, given the opened manifest, refuses an item the manifest doesn't
   list, and one whose version is not the listed version.
 
@@ -194,7 +222,28 @@ checkpoint has reached the new epoch refuses those.
 Two members who change the vault at the same time both make serial n + 1.
 The library can't settle that; the server must store a manifest only if its
 serial is one more than the one it holds, and the member who loses must
-open the winner's manifest and make their change again on top of it.
+open the winner's manifest and make their change again on top of it. A
+device saves a checkpoint only for a manifest the server has stored.
+
+**Comparing devices.** A checkpoint orders what one device has seen. To
+compare two, `checkpointCode` gives
+
+```text
+SHA-256(context(["open.vault/checkpoint-code/v1", vault id, epoch, serial, digest]))
+```
+
+as its first 100 bits in 20 base32 characters. Two people whose devices
+show the same serial read the codes to each other. The same code means
+both devices hold the same manifest, and so the same listing. It is the
+check for a new device, which has no checkpoint of its own.
+
+**Replacing the key.** `rekeyVault` does a rotation in one call: it opens
+every item against the manifest, makes the vault key for the next epoch
+and its grants, seals each item again at the version it had, and makes the
+next manifest under the new key. It needs exactly the items the manifest
+lists and does nothing if one is missing or doesn't open, so no item is
+left under the old key by an oversight. It answers the ids the old key
+could open, for the app to tell people what to change at its source.
 
 ## What this protects against
 
@@ -211,7 +260,10 @@ open the winner's manifest and make their change again on top of it.
   compared.
 - **A server weakening** a stored identity record so the passphrase is
   easier to guess.
-- **A stolen sign-in session.** The vault needs the passphrase as well.
+- **A stolen sign-in session.** The vault needs the passphrase or the
+  passkey as well.
+- **Guessing at a stolen identity record**, when the identity was made with
+  a passkey and no passphrase, or with a generated passphrase.
 
 ## What this does not protect against
 
@@ -219,34 +271,43 @@ open the winner's manifest and make their change again on top of it.
   unlocked keys. Cross-site scripting, a hostile browser extension or a
   compromised dependency can use them: seal, open and grant access to an
   attacker's key. Keys can't be exported, but they can be used.
+  `lockWhenIdle` shortens the time they are there to be used, and
+  [SERVING.md](SERVING.md) says how to serve the page so that less script
+  can get in. Neither closes it.
 - **The server that serves the page.** If the same server sends the
   JavaScript, it can send JavaScript that captures the passphrase. This
   library protects stored data and everything that reads it; it does not
-  make a taken-over web server safe.
+  make a taken-over web server safe. [SERVING.md](SERVING.md) covers
+  serving the page from somewhere else, which moves this trust without
+  ending it.
 - **A passphrase someone thought up.** PBKDF2 is not memory-hard, and it
   is the only passphrase function Web Crypto offers everywhere this library
   runs. Anyone with a copy of
   an identity record can guess passphrases offline, at 600,000 SHA-256
   rounds a guess. A passphrase from `generatePassphrase` is out of reach of
   that; one a person chose is only as strong as it is long and unusual, and
-  the library can't tell the difference beyond its length.
+  the library can't tell the difference beyond its length. An identity
+  made with a passkey and no passphrase has no such box to guess at.
 - **Rollback on a device with no checkpoint.** A device that has never
   opened the vault, or has lost its storage, takes the first manifest it is
-  given, however old. So does an app that doesn't use the manifest: the
+  given, however old, until someone compares its checkpoint code with
+  another device's. So does an app that doesn't use the manifest: the
   library then refuses old copies only when told the version or epoch to
   expect.
 - **A device that hasn't seen a rotation yet.** Until a device opens a
   manifest under the new key, its checkpoint still names the old epoch, and
   a server working with a removed member could keep serving it state made
   under the old key.
-- **Different members shown different histories.** If two members both make
-  serial n, the server can show each of them their own and neither device
-  can tell. A checkpoint orders what one device has seen; it does not
-  compare devices.
+- **Different members shown different histories, until they compare.** If
+  two members both make serial n, the server can keep both and show each
+  member their own. Each device refuses the other's from then on, but
+  neither knows the other exists until two people compare checkpoint
+  codes, or a member is shown both.
 - **Withholding.** The server can refuse to return anything, or delete it.
 - **A removed member's memory.** They saw what they saw. After a rotation,
-  old items stay readable to them until the app has re-sealed and deleted
-  them.
+  old items stay readable to them until the app has deleted them, and
+  every secret in the vault at the time should be changed at its source.
+  `rekeyVault` lists them.
 - **A member who goes wrong.** Any member can read everything in the vault,
   seal new values, and grant access to anyone.
 - **A stolen private key.** Whoever holds a member's private key can also

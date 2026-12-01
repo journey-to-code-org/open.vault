@@ -2,7 +2,7 @@
 // of the vault as the current one.
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { createIdentity, createVault, grantAccess, Manifest, open, openManifest, openVault, rotateVault, seal, updateManifest, VaultError } from "../src/index.js";
+import { checkpointCode, createIdentity, createVault, grantAccess, Manifest, open, openManifest, openVault, rotateVault, seal, updateManifest, VaultError } from "../src/index.js";
 
 const PASSPHRASE = "harbor lantern quartz meadow";
 /** @param {string} code */
@@ -33,17 +33,20 @@ test("a first manifest: sealed, lists what was set, and opens again", async () =
   // The listing is sealed, not readable in what's stored.
   assert.ok(!JSON.stringify(sealed).includes("api-key"));
   assert.ok(manifest instanceof Manifest);
-  assert.deepEqual(Object.keys(manifest).sort(), ["epoch", "serial", "vaultId"]);
+  assert.deepEqual(Object.keys(manifest).sort(), ["digest", "epoch", "serial", "vaultId"]);
   assert.equal(manifest.size, 2);
   assert.deepEqual(manifest.ids(), ["api-key", "db-url"]);
   assert.equal(manifest.versionOf("db-url"), 4);
   assert.equal(manifest.versionOf("missing"), undefined);
-  assert.deepEqual(manifest.checkpoint, { v: 1, type: "checkpoint", vaultId: "potomac", epoch: 1, serial: 1 });
+  assert.match(manifest.digest, /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(manifest.checkpoint, { v: 1, type: "checkpoint", vaultId: "potomac", epoch: 1, serial: 1, digest: manifest.digest });
   // A checkpoint is plain JSON, for the app to store.
   assert.deepEqual(copy(manifest.checkpoint), manifest.checkpoint);
 
   const opened = await openManifest(vault, copy(sealed), { checkpoint: null });
   assert.equal(opened.serial, 1);
+  // Whoever opens the stored manifest gets the same checkpoint as whoever made it.
+  assert.deepEqual(opened.checkpoint, manifest.checkpoint);
   assert.deepEqual(opened.ids(), ["api-key", "db-url"]);
   assert.equal(opened.versionOf("api-key"), 1);
   // And against its own checkpoint: the same manifest is not "older".
@@ -167,7 +170,8 @@ test("a changed, moved or foreign manifest is refused", async () => {
 
   // A checkpoint for another vault, or a broken one, is refused, not ignored.
   await assert.rejects(openManifest(vault, sealed, { checkpoint: theirs.manifest.checkpoint }), refused("wrong-vault"));
-  for (const broken of [{}, { ...manifest.checkpoint, serial: 0 }, { ...manifest.checkpoint, epoch: "1" }, { ...manifest.checkpoint, type: "manifest" }, "checkpoint", 1]) {
+  const { digest: _digest, ...noDigest } = manifest.checkpoint;
+  for (const broken of [{}, { ...manifest.checkpoint, serial: 0 }, { ...manifest.checkpoint, epoch: "1" }, { ...manifest.checkpoint, type: "manifest" }, "checkpoint", 1, noDigest, { ...manifest.checkpoint, digest: "short" }, { ...manifest.checkpoint, digest: `${manifest.digest}A` }, { ...manifest.checkpoint, digest: 7 }]) {
     await assert.rejects(openManifest(vault, sealed, { checkpoint: /** @type {any} */ (broken) }), refused("malformed"), JSON.stringify(broken));
   }
   await assert.rejects(openManifest(vault, sealed, { checkpoint: /** @type {any} */ ({ ...manifest.checkpoint, v: 2 }) }), refused("unsupported"));
@@ -244,4 +248,43 @@ test("a manifest too large to seal is refused", async () => {
   const opened = await openManifest(vault, sealed, { checkpoint: null });
   assert.equal(opened.size, 5000);
   assert.equal(opened.versionOf("secret-4999"), 5000);
+});
+
+test("two manifests with one serial: a device that saw one refuses the other", async () => {
+  const base = await updateManifest(vault, null, { set: { shared: 1 } });
+  // Mikey and Jayanti both change the vault from the same starting point.
+  const mine = await updateManifest(vault, base.manifest, { set: { shared: 2 } });
+  const hers = await updateManifest(vault, base.manifest, { set: { other: 1 } });
+  assert.equal(mine.sealed.serial, 2);
+  assert.equal(hers.sealed.serial, 2);
+  assert.notEqual(mine.manifest.digest, hers.manifest.digest);
+  // Same listing, sealed twice, is still two manifests.
+  const twin = await updateManifest(vault, base.manifest, { set: { shared: 2 } });
+  assert.notEqual(twin.manifest.digest, mine.manifest.digest);
+
+  const checkpoint = mine.manifest.checkpoint;
+  assert.equal((await openManifest(vault, mine.sealed, { checkpoint })).serial, 2);
+  await assert.rejects(openManifest(vault, hers.sealed, { checkpoint }), refused("forked"));
+  await assert.rejects(openManifest(vault, twin.sealed, { checkpoint }), refused("forked"));
+  // The device that was still on the base takes whichever the server kept.
+  assert.equal((await openManifest(vault, hers.sealed, { checkpoint: base.manifest.checkpoint })).versionOf("other"), 1);
+  // A later manifest is fine whichever branch it follows: the serial moved on.
+  const later = await updateManifest(vault, hers.manifest, { set: { other: 2 } });
+  assert.equal((await openManifest(vault, later.sealed, { checkpoint })).serial, 3);
+  // The fork check comes after the manifest is known to be genuine.
+  await assert.rejects(openManifest(vault, { ...hers.sealed, ct: flip(hers.sealed.ct) }, { checkpoint }), refused("open-failed"));
+});
+
+test("checkpoint codes: the same for the same stored manifest, different for anything else", async () => {
+  const first = await updateManifest(vault, null, { set: { a: 1 } });
+  const opened = await openManifest(vault, copy(first.sealed), { checkpoint: null });
+  const code = await checkpointCode(first.manifest.checkpoint);
+  assert.match(code, /^([0-9A-HJKMNP-TV-Z]{5}-){3}[0-9A-HJKMNP-TV-Z]{5}$/);
+  assert.equal(await checkpointCode(copy(opened.checkpoint)), code);
+  const fork = await updateManifest(vault, null, { set: { a: 1 } });
+  const next = await updateManifest(vault, first.manifest, { set: { a: 2 } });
+  const codes = new Set([code]);
+  for (const other of [fork.manifest.checkpoint, next.manifest.checkpoint, { ...first.manifest.checkpoint, serial: 2 }, { ...first.manifest.checkpoint, epoch: 2 }, { ...first.manifest.checkpoint, vaultId: "potomac2" }]) codes.add(await checkpointCode(other));
+  assert.equal(codes.size, 6);
+  for (const broken of [null, {}, "x", { ...first.manifest.checkpoint, digest: "nope" }]) await assert.rejects(checkpointCode(/** @type {any} */ (broken)), refused("malformed"));
 });

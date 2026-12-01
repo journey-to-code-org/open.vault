@@ -15,6 +15,7 @@
     "src",
     "index.d.ts",
     "docs/DESIGN.md",
+    "docs/SERVING.md",
     "CHANGELOG.md"
   ],
   "sideEffects": false,
