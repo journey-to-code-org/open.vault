@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- The policy the README asks every app to serve: no inline script, nothing from other sites. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="referrer" content="no-referrer">
 <title>open.vault: share secrets the server can't read</title>
 <meta name="description" content="A small JavaScript library for sharing secrets between a few people so the server storing them holds only ciphertext. Web Crypto only, no dependencies. Not independently audited.">
@@ -87,8 +87,8 @@
       <ul>
         <li>Script running in the page. It can't export the unlocked keys, but it can use them.</li>
         <li>The server that serves the page. It can send JavaScript that captures the passphrase.</li>
-        <li>A passphrase someone thought up. Anyone with a copy of a stored identity can guess offline. A generated one is out of reach.</li>
-        <li>Rollback on a device that has never opened the vault. It has nothing to compare against.</li>
+        <li>A passphrase someone thought up. Anyone with a copy of a stored identity can guess offline. A generated one, or a passkey, is out of reach.</li>
+        <li>Rollback on a device that has never opened the vault, until its code is compared with another device's.</li>
         <li>A member who goes wrong, and whatever a removed member already read.</li>
       </ul>
     </div>
@@ -101,7 +101,7 @@
   <dl class="pieces">
     <div>
       <dt>Identity</dt>
-      <dd>One person's key pair. The private half is stored only sealed: under their passphrase, and under a recovery code they print.</dd>
+      <dd>One person's key pair. The private half is stored only sealed: under a passphrase or a passkey, and under a recovery code they print.</dd>
     </div>
     <div>
       <dt>Vault</dt>
@@ -155,7 +155,7 @@ const sealed = await seal(vault, {
 
 // Open it again.
 const value = await open(vault, sealed, { id: "secret-1" });</code></pre>
-  <p>The <a href="https://github.com/journey-to-code-org/open.vault#readme">README</a> covers letting a second person in, removing someone, stopping rollback, and changing a passphrase or recovery code.</p>
+  <p>The <a href="https://github.com/journey-to-code-org/open.vault#readme">README</a> covers letting a second person in, removing someone, stopping rollback, passkeys, and changing a passphrase or recovery code.</p>
 </section>
 
 <section class="prose" aria-labelledby="duties-title">
@@ -166,8 +166,8 @@ const value = await open(vault, sealed, { id: "secret-1" });</code></pre>
     <li><strong>Keep the manifest current and store its checkpoint on the device,</strong> so a server can't hand back an old grant, an old value or a deleted one.</li>
     <li><strong>Accept a new manifest on the server only if its serial is one more</strong> than the stored one's, so two people changing the vault at once can't both win.</li>
     <li><strong>Stop trusting removed members.</strong></li>
-    <li><strong>Serve the page with a strict content security policy:</strong> no inline scripts and none from other sites. This page does.</li>
-    <li><strong>Lock</strong> identities and vaults when the person steps away.</li>
+    <li><strong>Serve the page from its own origin with a strict content security policy:</strong> no inline scripts and none from other sites. This page's policy is that strict. The <a href="https://github.com/journey-to-code-org/open.vault/blob/main/docs/SERVING.md">serving guide</a> has the rest.</li>
+    <li><strong>Lock</strong> identities and vaults when the person steps away. The library has a timer for it.</li>
   </ul>
 </section>
 

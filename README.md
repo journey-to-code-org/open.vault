@@ -43,7 +43,7 @@ npm install github:journey-to-code-org/open.vault#<commit>
 ## Use
 
 ```js
-import { generatePassphrase, createIdentity, unlockIdentity, fingerprint, createVault, openVault, grantAccess, seal, open, updateManifest, openManifest } from "open.vault";
+import { generatePassphrase, createIdentity, unlockIdentity, fingerprint, createVault, openVault, grantAccess, seal, open, updateManifest, openManifest, rekeyVault, lockWhenIdle } from "open.vault";
 
 // Each person, once, on their own device.
 const passphrase = generatePassphrase(); // six random words, for them to keep
@@ -88,10 +88,19 @@ const next = await updateManifest(vault, manifest, { set: { "secret-1": 2 }, rem
 // Store next.sealed. Save next.manifest.checkpoint on this device.
 ```
 
-The checkpoint is three plain values and is not secret. It has to live on
+The checkpoint is a few plain values and is not secret. It has to live on
 the device, in `localStorage` or the like, because a checkpoint the server
-keeps is one the server can roll back too. A device that has never opened
-the vault has no checkpoint and takes the first manifest it is given.
+keeps is one the server can roll back too. Save it only once the server has
+stored the manifest it came from.
+
+A device that has never opened the vault has no checkpoint and takes the
+first manifest it is given. To check it, compare codes with a device that
+has been using the vault, when both show the same serial:
+
+```js
+manifest.serial;                              // 12, on both
+await checkpointCode(manifest.checkpoint);    // "4QK7D-…", the same on both, or the server showed them different vaults
+```
 
 ### Letting a second person in
 
@@ -110,18 +119,54 @@ const hers = await openVault({ grant: forHer, identity: her, trusted: [mikeyMemb
 ### Removing someone
 
 ```js
-// Everyone who stays, other than you. Store the new grants in place of the old.
-const { vault: next, grants } = await rotateVault({ vault, members: [jayanti] });
+// members: everyone who stays, other than you. items: every sealed item the manifest lists.
+const done = await rekeyVault({ vault, members: [jayanti], manifest, items });
 
-// Then, for every item: open with the old vault, seal with the new, replace.
-const moved = await seal(next, { id: "secret-1", version: 1, value: await open(vault, sealed, { id: "secret-1", manifest }) });
-
-// And carry the manifest over to the new key, setting each item as it is moved.
-const carried = await updateManifest(next, manifest, { set: { "secret-1": 1 } });
+// Store done.grants, done.items and done.sealed in place of the old ones, and delete the old.
+// Save done.manifest.checkpoint on this device. Carry on with done.vault.
+done.exposed; // ["secret-1", …]: every item the old key could open
 ```
 
-The removed person already saw every value they had access to. Change those
-keys and passwords at their source as well.
+This makes a new vault key, seals every item again under it and carries the
+manifest over. If an item the manifest lists is missing, it does nothing,
+so none is left behind under the old key.
+
+The removed person already saw every value in `exposed`. Sealing them again
+does not make them secret from someone who has read them: change those keys
+and passwords where they come from. `rotateVault` is still there for doing
+the steps yourself.
+
+### Passkeys
+
+A passkey can unlock an identity, with nothing to type and nothing to
+guess. The library does not talk to WebAuthn; your app does, and hands over
+what it gets.
+
+```js
+// When registering the passkey and at every sign-in, ask for the PRF extension:
+//   extensions: { prf: { eval: { first: passkeyPrfInput() } } }
+// and read the 32 bytes back from getClientExtensionResults().prf.results.first.
+const passkey = { credentialId: credential.id, secret };
+
+// A new identity with no passphrase at all.
+const made = await createIdentity({ memberId: "mikey", passkey });
+const me = await unlockIdentity(made.record, { passkey });
+
+// Or add one to an identity that has a passphrase. Store the record that comes back.
+const record5 = await addPasskey(record, { passphrase }, passkey);
+const record6 = removePasskey(record5, credentialId); // a lost device
+const record7 = removePassphrase(record5);            // passkey and recovery code only
+```
+
+Some authenticators answer with the bytes only at sign-in, not at
+registration: register, then sign in once. Not every password manager
+supports the PRF extension, so keep the passphrase path for people whose
+one doesn't.
+
+`removePassphrase` protects against copies of the record made from then on.
+A copy taken while the passphrase box was there still has it, and opens the
+same private key. Someone who needs an identity that never had anything to
+guess makes a new one with a passkey and is granted access again.
 
 ### Passphrases and recovery
 
@@ -139,8 +184,8 @@ be guessed, six random words out of 2,048 each, or more with
 password manager. One they think up themselves is only as good as it is
 long and unusual.
 
-If the passphrase and the recovery code are both lost, the identity is
-gone. If every member's are lost, so is the vault. Nobody can reset it.
+If the recovery code is lost along with the passphrase and every passkey,
+the identity is gone. If every member's are lost, so is the vault. Nobody can reset it.
 
 ## What your app must do
 
@@ -156,10 +201,13 @@ The library can't do these for you, and the protection depends on them.
    than the stored one's.** Two people changing the vault at once both make
    the same serial; the one who loses opens the winner's and tries again.
 4. **Drop removed members from `trusted`.**
-5. **Serve the page that runs this with a strict content security policy**:
-   no inline scripts and no scripts from other sites. Script running in the
-   page can use the unlocked keys.
-6. **Lock** identities and vaults (`.lock()`) when the person steps away.
+5. **Serve the page that runs this from its own origin with a strict
+   content security policy**: no inline scripts and no scripts from other
+   sites. Script running in the page can use the unlocked keys.
+   [docs/SERVING.md](docs/SERVING.md) has the headers and the reasons.
+6. **Lock** identities and vaults when the person steps away:
+   `lockWhenIdle({ lock: [identity, vault], afterMs })`, and call its
+   `touch()` when they do something.
 
 ## Errors
 
@@ -167,7 +215,7 @@ Everything the library refuses is a `VaultError` with a `code`:
 `invalid-argument`, `malformed`, `unsupported`, `too-large`,
 `passphrase-too-short`, `unlock-failed`, `open-failed`, `not-for-you`,
 `untrusted-sender`, `wrong-vault`, `wrong-epoch`, `wrong-record`,
-`rolled-back`, `locked`.
+`rolled-back`, `forked`, `locked`.
 
 `unlock-failed` and `open-failed` never say why. A wrong passphrase, a
 changed byte and a swapped record all look the same.
