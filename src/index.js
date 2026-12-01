@@ -5,7 +5,7 @@
 export { VaultError } from "./errors.js";
 export { changePassphrase, createIdentity, fingerprint, generatePassphrase, Identity, MAX_PASSPHRASE_ITERATIONS, MIN_PASSPHRASE_LENGTH, PASSPHRASE_ITERATIONS, replaceRecoveryCode, unlockIdentity } from "./identity.js";
 export { checkpointCode, Manifest } from "./manifest.js";
-export { createVault, grantAccess, MAX_ITEM_BYTES, open, openManifest, openVault, rotateVault, seal, updateManifest, Vault } from "./vault.js";
+export { createVault, grantAccess, MAX_ITEM_BYTES, open, openManifest, openVault, rekeyVault, rotateVault, seal, updateManifest, Vault } from "./vault.js";
 
 /** The envelope format this library writes and reads. */
 export const FORMAT_VERSION = 1;

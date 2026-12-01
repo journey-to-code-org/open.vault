@@ -458,3 +458,54 @@ function utf8Text(bytes) {
     return "";
   }
 }
+
+/**
+ * Replaces the vault key and moves everything to it: for removing a
+ * member, or when a key may have leaked. One call in place of
+ * `rotateVault`, sealing each item again and carrying the manifest over,
+ * so that no item is left behind under the old key by mistake.
+ *
+ * Give the vault's opened manifest and every sealed item it lists, no
+ * more and no fewer; with one missing, nothing is done. Answers the new
+ * vault, a grant for each member who stays (the caller's own first),
+ * every item sealed under the new key at the version it had, and the
+ * manifest carried over. Store all of them in place of the old ones, then
+ * delete the old grants and items: until then, whoever held the old key
+ * can still read them.
+ *
+ * `exposed` lists every item the old key could open. Whoever is being
+ * removed may have read each of them, and earlier values too. Change
+ * those keys and passwords where they come from; sealing them again does
+ * not make them secret from someone who has seen them.
+ * @param {{ vault: Vault, members: readonly Member[], manifest: Manifest | null, items: readonly SealedItem[] }} input `members` is everyone who stays, other than the caller
+ * @returns {Promise<{ vault: Vault, grants: Grant[], items: SealedItem[], sealed: SealedManifest, manifest: Manifest, exposed: string[] }>}
+ */
+export async function rekeyVault(input) {
+  const old = input?.vault;
+  stateOf(old);
+  if (input.manifest === undefined) return refuse("invalid-argument", "Pass the vault's manifest, or null if it has never had one.");
+  if (!Array.isArray(input.items)) return refuse("invalid-argument", "Give every sealed item the manifest lists.");
+  /** @type {ReadonlyMap<string, number>} */
+  const listing = input.manifest === null ? new Map() : listedIn(input.manifest, old);
+  /** @type {Map<string, unknown>} */
+  const given = new Map();
+  for (const sealed of input.items) {
+    const itemId = id(envelope(sealed, "item")["id"], "An item's id", "malformed");
+    if (given.has(itemId)) return refuse("invalid-argument", "An item is given twice.");
+    if (!listing.has(itemId)) return refuse("invalid-argument", "An item is given that the manifest doesn't list.");
+    given.set(itemId, sealed);
+  }
+  if (given.size !== listing.size) return refuse("invalid-argument", "An item the manifest lists is missing. Nothing was changed.");
+  // Open everything before making a new key, so a bad item stops it early.
+  /** @type {{ id: string, version: number, value: unknown }[]} */
+  const opened = [];
+  for (const [itemId, sealed] of given) {
+    opened.push({ id: itemId, version: /** @type {number} */ (listing.get(itemId)), value: await open(old, /** @type {SealedItem} */ (sealed), { id: itemId, manifest: /** @type {Manifest} */ (input.manifest) }) });
+  }
+  const rotated = await rotateVault({ vault: old, members: input.members });
+  /** @type {SealedItem[]} */
+  const items = [];
+  for (const item of opened) items.push(await seal(rotated.vault, item));
+  const carried = await updateManifest(rotated.vault, input.manifest, { set: listing });
+  return { vault: rotated.vault, grants: rotated.grants, items, sealed: carried.sealed, manifest: carried.manifest, exposed: [...listing.keys()].sort() };
+}

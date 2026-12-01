@@ -159,6 +159,8 @@ export function openVault(input: { grant: Grant; identity: Identity; trusted?: r
 export function grantAccess(input: { vault: Vault; to: Member }): Promise<Grant>;
 /** Replaces the vault key. Answers the new vault and a grant for each member who stays, the caller's first. */
 export function rotateVault(input: { vault: Vault; members: readonly Member[] }): Promise<{ vault: Vault; grants: Grant[] }>;
+/** Replaces the vault key and moves every item and the manifest to it, in one call. `exposed` lists the items the old key could open. */
+export function rekeyVault(input: { vault: Vault; members: readonly Member[]; manifest: Manifest | null; items: readonly SealedItem[] }): Promise<{ vault: Vault; grants: Grant[]; items: SealedItem[]; sealed: SealedManifest; manifest: Manifest; exposed: string[] }>;
 /** Seals a JSON value into the vault. */
 export function seal(vault: Vault, item: { id: string; version: number; value: unknown }): Promise<SealedItem>;
 /** Opens a sealed item and answers its value. Pass the vault's opened manifest so an older or removed copy is refused. */
