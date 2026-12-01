@@ -65,6 +65,8 @@ export interface Checkpoint {
   readonly vaultId: string;
   readonly epoch: number;
   readonly serial: number;
+  /** Names the one sealed manifest the device opened. */
+  readonly digest: string;
 }
 
 export type Credential = { readonly passphrase: string } | { readonly recoveryCode: string };
@@ -82,6 +84,7 @@ export type VaultErrorCode =
   | "wrong-epoch"
   | "wrong-record"
   | "rolled-back"
+  | "forked"
   | "locked"
   | "too-large";
 
@@ -115,6 +118,8 @@ export class Manifest {
   readonly vaultId: string;
   readonly epoch: number;
   readonly serial: number;
+  /** Names the one sealed manifest this was opened from. */
+  readonly digest: string;
   /** How many items the vault holds. */
   readonly size: number;
   /** What to store on this device, in place of the checkpoint it has. */
@@ -144,6 +149,8 @@ export function replaceRecoveryCode(record: IdentityRecord, credential: Credenti
 /** A short code two people compare before one trusts the other's key. */
 export function fingerprint(member: Member): Promise<string>;
 
+/** A short code for a vault's state as a device last saw it, for two people to compare. */
+export function checkpointCode(checkpoint: Checkpoint): Promise<string>;
 /** Makes a new vault with one member. Store `grant`. */
 export function createVault(input: { vaultId: string; identity: Identity }): Promise<{ vault: Vault; grant: Grant }>;
 /** Opens a vault from the grant addressed to this identity. `trusted` lists members whose fingerprints were checked; `checkpoint` is what this device stored last. */
@@ -158,5 +165,5 @@ export function seal(vault: Vault, item: { id: string; version: number; value: u
 export function open(vault: Vault, sealed: SealedItem, expect: { id: string; version?: number; manifest?: Manifest }): Promise<unknown>;
 /** Records a change to what the vault holds. `previous` is the manifest it follows, or null for the first. Store `sealed`; save `manifest.checkpoint` on the device. */
 export function updateManifest(vault: Vault, previous: Manifest | null, changes?: { set?: Readonly<Record<string, number>> | ReadonlyMap<string, number>; remove?: readonly string[] }): Promise<{ sealed: SealedManifest; manifest: Manifest }>;
-/** Opens the vault's manifest, refusing one older than the checkpoint. Pass null only on a device that has never opened this vault's manifest. */
+/** Opens the vault's manifest, refusing one older than the checkpoint, or a different one with the checkpoint's serial. Pass null only on a device that has never opened this vault's manifest. */
 export function openManifest(vault: Vault, sealed: SealedManifest, expect: { checkpoint: Checkpoint | null }): Promise<Manifest>;

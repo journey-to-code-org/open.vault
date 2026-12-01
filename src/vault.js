@@ -9,7 +9,7 @@ import { concat, fromBase64Url, fromUtf8, randomBytes, toBase64Url, uint32, utf8
 import { count, envelope, FORMAT, id, MAX_EPOCH, member as readMember, PUBLIC_KEY_BYTES, sameMember } from "./check.js";
 import { refuse } from "./errors.js";
 import { Identity, privateKeyOf } from "./identity.js";
-import { changedListing, decodeListing, encodeListing, isBehind, listingOf, Manifest, nextSerial, readCheckpoint } from "./manifest.js";
+import { changedListing, decodeListing, encodeListing, isBehind, listingOf, Manifest, manifestDigest, nextSerial, readCheckpoint } from "./manifest.js";
 import { openBox, sealBox, secretKey } from "./seal.js";
 
 const subtle = globalThis.crypto.subtle;
@@ -380,7 +380,9 @@ function listedIn(manifest, vault) {
  *
  * Two members who change the vault at once both make the same serial. The
  * server must store a manifest only if its serial is one more than the
- * stored one's, and the member who loses opens the winner's and tries again.
+ * stored one's, and the member who loses opens the winner's and tries
+ * again. Save the checkpoint only once the server has stored the manifest:
+ * a checkpoint for one that lost would refuse the winner's as `forked`.
  * @param {Vault} vault
  * @param {Manifest | null} previous
  * @param {{ set?: Readonly<Record<string, number>> | ReadonlyMap<string, number>, remove?: readonly string[] }} [changes]
@@ -400,11 +402,13 @@ export async function updateManifest(vault, previous, changes) {
     serial = previous.serial;
     sameKey = previous.epoch === vault.epoch;
   }
-  const manifest = new Manifest(vault.vaultId, vault.epoch, nextSerial(serial), changedListing(before, sameKey, changes));
-  const text = utf8(encodeListing(listingOf(manifest)));
+  const listing = changedListing(before, sameKey, changes);
+  const next = nextSerial(serial);
+  const text = utf8(encodeListing(listing));
   if (text.length > MAX_ITEM_BYTES) return refuse("too-large", `A manifest holds at most ${MAX_ITEM_BYTES} bytes.`);
-  const box = await sealBox(state.key, MANIFEST_PURPOSE, manifestContext(manifest.vaultId, manifest.epoch, manifest.serial), pad(text));
-  return { sealed: { v: FORMAT, type: "manifest", vaultId: manifest.vaultId, epoch: manifest.epoch, serial: manifest.serial, ...box }, manifest };
+  const box = await sealBox(state.key, MANIFEST_PURPOSE, manifestContext(vault.vaultId, vault.epoch, next), pad(text));
+  const manifest = new Manifest(vault.vaultId, vault.epoch, next, await manifestDigest(vault.vaultId, vault.epoch, next, box), listing);
+  return { sealed: { v: FORMAT, type: "manifest", vaultId: vault.vaultId, epoch: vault.epoch, serial: next, ...box }, manifest };
 }
 
 /**
@@ -412,7 +416,9 @@ export async function updateManifest(vault, previous, changes) {
  * stored from the last manifest it opened, or null if it has never opened
  * one for this vault: a manifest older than the checkpoint is refused, so
  * a server can't present an earlier state of the vault as the current one.
- * Save the answer's `checkpoint` on this device afterwards.
+ * So is a different manifest with the checkpoint's own serial (`forked`):
+ * two members changed the vault at once and the server kept both, or made
+ * it look that way. Save the answer's `checkpoint` on this device afterwards.
  *
  * A device with no checkpoint has nothing to compare against and takes the
  * first manifest it is given. Pass null only then.
@@ -437,7 +443,11 @@ export async function openManifest(vault, sealed, expect) {
   const text = padded ? unpad(padded) : null;
   const listing = text ? decodeListing(utf8Text(text)) : null;
   if (!listing) return refuse("open-failed", "That manifest could not be opened.");
-  return new Manifest(vaultId, epoch, serial, listing);
+  const digest = await manifestDigest(vaultId, epoch, serial, /** @type {Box} */ (/** @type {unknown} */ (sent)));
+  if (checkpoint && checkpoint.epoch === epoch && checkpoint.serial === serial && checkpoint.digest !== digest) {
+    return refuse("forked", "That is a different manifest from the one this device saw under the same serial.");
+  }
+  return new Manifest(vaultId, epoch, serial, digest, listing);
 }
 
 /** @param {Uint8Array} bytes */

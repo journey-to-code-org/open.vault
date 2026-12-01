@@ -1,7 +1,7 @@
 // One error type for everything the library refuses. `code` is stable and
 // meant for programs; `message` is for people reading a log.
 
-/** @typedef {"invalid-argument" | "malformed" | "unsupported" | "passphrase-too-short" | "unlock-failed" | "open-failed" | "not-for-you" | "untrusted-sender" | "wrong-vault" | "wrong-epoch" | "wrong-record" | "rolled-back" | "locked" | "too-large"} VaultErrorCode */
+/** @typedef {"invalid-argument" | "malformed" | "unsupported" | "passphrase-too-short" | "unlock-failed" | "open-failed" | "not-for-you" | "untrusted-sender" | "wrong-vault" | "wrong-epoch" | "wrong-record" | "rolled-back" | "forked" | "locked" | "too-large"} VaultErrorCode */
 
 export class VaultError extends Error {
   /**

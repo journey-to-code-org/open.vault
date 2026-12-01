@@ -164,3 +164,15 @@ export function makeManifest(/** @type {Buffer} */ vaultKey, /** @type {string} 
   const head = { v: 1, type: "manifest", vaultId, epoch, serial };
   return { ...head, ...sealBox(vaultKey, "open.vault/manifest/v1", manifestBound(head), padded) };
 }
+
+/** The digest that names one sealed manifest. */
+export function manifestDigest(/** @type {any} */ m) {
+  return b64(createHash("sha256").update(context(["open.vault/checkpoint/v1", m.vaultId, String(m.epoch), String(m.serial), m.salt, m.nonce, m.ct])).digest());
+}
+
+/** The checkpoint a device stores after opening a sealed manifest, and its code. */
+export function checkpointOf(/** @type {any} */ m) {
+  const checkpoint = { v: 1, type: "checkpoint", vaultId: m.vaultId, epoch: m.epoch, serial: m.serial, digest: manifestDigest(m) };
+  const digest = createHash("sha256").update(context(["open.vault/checkpoint-code/v1", m.vaultId, String(m.epoch), String(m.serial), checkpoint.digest])).digest();
+  return { checkpoint, code: /** @type {string[]} */ (base32(digest, 100).match(/.{5}/g)).join("-") };
+}

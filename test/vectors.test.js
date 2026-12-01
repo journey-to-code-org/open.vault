@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createIdentity, createVault, fingerprint, FORMAT_VERSION, grantAccess, open, openManifest, openVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
+import { checkpointCode, createIdentity, createVault, fingerprint, FORMAT_VERSION, grantAccess, open, openManifest, openVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
 import * as reference from "./reference.js";
 
 const vectors = JSON.parse(readFileSync(new URL("./vectors.json", import.meta.url), "utf8"));
@@ -25,11 +25,14 @@ test("the library opens the fixed vectors", async () => {
   for (const vault of [mine, hers]) {
     for (const { value, sealed } of vectors.items) assert.deepEqual(await open(vault, sealed, { id: sealed.id, version: sealed.version }), value);
     // The manifest lists exactly those items, and each opens against it.
-    const manifest = await openManifest(vault, vectors.manifest.sealed, { checkpoint: { v: 1, type: "checkpoint", vaultId: vectors.vaultId, epoch: vectors.epoch, serial: vectors.manifest.serial } });
+    const manifest = await openManifest(vault, vectors.manifest.sealed, { checkpoint: vectors.manifest.checkpoint });
     assert.equal(manifest.serial, vectors.manifest.serial);
+    assert.deepEqual(manifest.checkpoint, vectors.manifest.checkpoint);
+    assert.equal(await checkpointCode(manifest.checkpoint), vectors.manifest.code);
     assert.deepEqual(Object.fromEntries(manifest.ids().map((id) => [id, manifest.versionOf(id)])), vectors.manifest.items);
     for (const { value, sealed } of vectors.items) assert.deepEqual(await open(vault, sealed, { id: sealed.id, manifest }), value);
-    await assert.rejects(openManifest(vault, vectors.manifest.sealed, { checkpoint: { v: 1, type: "checkpoint", vaultId: vectors.vaultId, epoch: vectors.epoch, serial: vectors.manifest.serial + 1 } }), { code: "rolled-back" });
+    await assert.rejects(openManifest(vault, vectors.manifest.sealed, { checkpoint: { ...vectors.manifest.checkpoint, serial: vectors.manifest.serial + 1 } }), { code: "rolled-back" });
+    await assert.rejects(openManifest(vault, vectors.manifest.sealed, { checkpoint: { ...vectors.manifest.checkpoint, digest: vectors.items[0].sealed.salt } }), { code: "forked" });
   }
 });
 
@@ -62,4 +65,9 @@ test("a separate implementation opens what the library seals", async () => {
   assert.equal(theirs.serial, 4);
   assert.deepEqual(theirs.ids(), ["s1", "s2"]);
   assert.deepEqual(await open(vault, sealed, { id: "s1", manifest: theirs }), value);
+  // Both name a stored manifest the same way.
+  const { manifest: made } = await updateManifest(vault, null, { set: { s1: 7 } });
+  const stored = await updateManifest(vault, made, { set: { s1: 8 } });
+  assert.deepEqual(reference.checkpointOf(stored.sealed).checkpoint, stored.manifest.checkpoint);
+  assert.equal(reference.checkpointOf(stored.sealed).code, await checkpointCode(stored.manifest.checkpoint));
 });

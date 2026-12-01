@@ -4,7 +4,7 @@
 // protect against.
 export { VaultError } from "./errors.js";
 export { changePassphrase, createIdentity, fingerprint, generatePassphrase, Identity, MAX_PASSPHRASE_ITERATIONS, MIN_PASSPHRASE_LENGTH, PASSPHRASE_ITERATIONS, replaceRecoveryCode, unlockIdentity } from "./identity.js";
-export { Manifest } from "./manifest.js";
+export { checkpointCode, Manifest } from "./manifest.js";
 export { createVault, grantAccess, MAX_ITEM_BYTES, open, openManifest, openVault, rotateVault, seal, updateManifest, Vault } from "./vault.js";
 
 /** The envelope format this library writes and reads. */
