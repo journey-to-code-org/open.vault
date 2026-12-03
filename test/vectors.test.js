@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkpointCode, createIdentity, createVault, fingerprint, FORMAT_VERSION, grantAccess, open, openManifest, openVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
+import { checkpointCode, createIdentity, createVault, fingerprint, FORMAT_VERSION, grantAccess, open, openFile, openManifest, openVault, seal, sealFile, unlockIdentity, updateManifest } from "../src/index.js";
 import * as reference from "./reference.js";
 
 const vectors = JSON.parse(readFileSync(new URL("./vectors.json", import.meta.url), "utf8"));
@@ -31,6 +31,7 @@ test("the library opens the fixed vectors", async () => {
   assert.equal(hers.epoch, vectors.epoch);
   for (const vault of [mine, hers]) {
     for (const { value, sealed } of vectors.items) assert.deepEqual(await open(vault, sealed, { id: sealed.id, version: sealed.version }), value);
+    for (const { bytes, sealed, body } of vectors.files) assert.deepEqual(await openFile(vault, sealed, new Uint8Array(Buffer.from(body, "base64url")), { id: sealed.id, version: sealed.version }), new Uint8Array(Buffer.from(bytes, "base64url")));
     // The manifest lists exactly those items, and each opens against it.
     const manifest = await openManifest(vault, vectors.manifest.sealed, { checkpoint: vectors.manifest.checkpoint });
     assert.equal(manifest.serial, vectors.manifest.serial);
@@ -68,6 +69,13 @@ test("a separate implementation opens what the library seals", async () => {
   assert.deepEqual(reference.valueOf(sealed, vaultKey), value);
   // And back: an item the other implementation seals under that key opens in the library.
   assert.deepEqual(await open(vault, reference.makeItem(vaultKey, "cross", 1, "s2", 1, value), { id: "s2" }), value);
+
+  // The same both ways for a file.
+  const bytes = new Uint8Array(Buffer.from("%PDF-1.7 cross-check"));
+  const file = await sealFile(vault, { id: "f1", version: 2, bytes });
+  assert.deepEqual(new Uint8Array(reference.fileBytesOf(file.sealed, file.body, vaultKey)), bytes);
+  const theirFile = reference.makeFile(vaultKey, "cross", 1, "f2", 1, Buffer.from(bytes));
+  assert.deepEqual(await openFile(vault, /** @type {any} */ (theirFile.sealed), new Uint8Array(Buffer.from(theirFile.body, "base64url")), { id: "f2" }), bytes);
 
   // The same both ways for a manifest.
   const { sealed: sealedManifest } = await updateManifest(vault, null, { set: { s1: 7, s2: 1, "10": 2 } });

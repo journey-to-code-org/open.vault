@@ -13,7 +13,7 @@ import { refuse, VaultError } from "./errors.js";
 const subtle = globalThis.crypto.subtle;
 export const SALT_BYTES = 32;
 export const NONCE_BYTES = 12;
-const TAG_BYTES = 16;
+export const TAG_BYTES = 16;
 
 /** @typedef {{ salt: string, nonce: string, ct: string }} Box */
 
@@ -44,11 +44,25 @@ function recordKey(secret, salt, purpose, usages) {
  * @returns {Promise<Box>}
  */
 export async function sealBox(secret, purpose, context, plaintext) {
+  const { salt, nonce, ct } = await sealRaw(secret, purpose, context, plaintext);
+  return { salt: toBase64Url(salt), nonce: toBase64Url(nonce), ct: toBase64Url(ct) };
+}
+
+/**
+ * The box as bytes, for something too big to carry as text, such as a file.
+ * The same construction as `sealBox`; `ct` includes the tag.
+ * @param {CryptoKey} secret
+ * @param {string} purpose
+ * @param {readonly string[]} context
+ * @param {Uint8Array} plaintext
+ * @returns {Promise<{ salt: Uint8Array, nonce: Uint8Array, ct: Uint8Array }>}
+ */
+export async function sealRaw(secret, purpose, context, plaintext) {
   const salt = randomBytes(SALT_BYTES);
   const nonce = randomBytes(NONCE_BYTES);
   const key = await recordKey(secret, salt, purpose, ["encrypt"]);
   const ct = await subtle.encrypt({ name: "AES-GCM", iv: nonce, additionalData: encodeContext([purpose, ...context]), tagLength: TAG_BYTES * 8 }, key, plaintext);
-  return { salt: toBase64Url(salt), nonce: toBase64Url(nonce), ct: toBase64Url(new Uint8Array(ct)) };
+  return { salt, nonce, ct: new Uint8Array(ct) };
 }
 
 /**
@@ -62,7 +76,20 @@ export async function sealBox(secret, purpose, context, plaintext) {
  * @returns {Promise<Uint8Array | null>}
  */
 export async function openBox(secret, purpose, context, box, maxPlaintext) {
-  const { salt, nonce, ct } = readBox(box, maxPlaintext);
+  return openRaw(secret, purpose, context, readBox(box, maxPlaintext));
+}
+
+/**
+ * Opens a box given as bytes, already checked for shape and size, or
+ * answers null, for the same reasons as `openBox`.
+ * @param {CryptoKey} secret
+ * @param {string} purpose
+ * @param {readonly string[]} context
+ * @param {{ salt: Uint8Array, nonce: Uint8Array, ct: Uint8Array }} box
+ * @returns {Promise<Uint8Array | null>}
+ */
+export async function openRaw(secret, purpose, context, { salt, nonce, ct }) {
+  if (ct.length < TAG_BYTES) return refuse("malformed", "The ciphertext is too short.");
   const key = await recordKey(secret, salt, purpose, ["decrypt"]);
   try {
     return new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: nonce, additionalData: encodeContext([purpose, ...context]), tagLength: TAG_BYTES * 8 }, key, ct));

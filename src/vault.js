@@ -10,17 +10,20 @@ import { count, envelope, FORMAT, id, MAX_EPOCH, member as readMember, PUBLIC_KE
 import { refuse } from "./errors.js";
 import { Identity, privateKeyOf } from "./identity.js";
 import { changedListing, decodeListing, encodeListing, isBehind, listingOf, Manifest, manifestDigest, nextSerial, readCheckpoint } from "./manifest.js";
-import { openBox, sealBox, secretKey } from "./seal.js";
+import { NONCE_BYTES, openBox, openRaw, SALT_BYTES, sealBox, sealRaw, secretKey, TAG_BYTES } from "./seal.js";
 
 const subtle = globalThis.crypto.subtle;
 const CURVE = { name: "ECDH", namedCurve: "P-256" };
 const GRANT_PURPOSE = "open.vault/grant/v1";
 const ITEM_PURPOSE = "open.vault/item/v1";
 const MANIFEST_PURPOSE = "open.vault/manifest/v1";
+const FILE_PURPOSE = "open.vault/file/v1";
 const VAULT_KEY_BYTES = 32;
 /** The largest value an item may hold, as JSON text in UTF-8. */
 export const MAX_ITEM_BYTES = 256 * 1024;
 const PAD_TO = 64;
+/** The largest file `sealFile` takes, in bytes. */
+export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
 /**
  * @typedef {import("./check.js").Member} Member
@@ -28,6 +31,7 @@ const PAD_TO = 64;
  * @typedef {{ v: 1, type: "grant", vaultId: string, epoch: number, from: Member, to: Member, ephemeralKey: string } & Box} Grant
  * @typedef {{ v: 1, type: "item", vaultId: string, epoch: number, id: string, version: number } & Box} SealedItem
  * @typedef {{ v: 1, type: "manifest", vaultId: string, epoch: number, serial: number } & Box} SealedManifest
+ * @typedef {{ v: 1, type: "file", vaultId: string, epoch: number, id: string, version: number, salt: string, nonce: string, size: number }} SealedFile
  * @typedef {import("./manifest.js").Checkpoint} Checkpoint
  * @typedef {{ key: CryptoKey, grant: Grant, identity: Identity }} VaultState
  */
@@ -324,17 +328,7 @@ export async function open(vault, sealed, expect) {
   const epoch = count(sent["epoch"], "The item's epoch", "malformed");
   const itemId = id(sent["id"], "The item's id", "malformed");
   const version = count(sent["version"], "The item's version", "malformed");
-  const wantedId = id(expect?.id, "The expected item id");
-  if (vaultId !== vault.vaultId) return refuse("wrong-vault", "That item belongs to a different vault.");
-  if (epoch !== vault.epoch) return refuse("wrong-epoch", "That item was sealed under a different vault key.");
-  if (itemId !== wantedId) return refuse("wrong-record", "That item is not the record asked for.");
-  if (expect.version !== undefined && version !== count(expect.version, "The expected item version")) return refuse("wrong-record", "That item is not the version asked for.");
-  if (expect.manifest !== undefined) {
-    const listed = listedIn(expect.manifest, vault).get(itemId);
-    if (listed === undefined) return refuse("wrong-record", "That item is not in the vault's manifest: it was removed, or never added.");
-    if (version < listed) return refuse("rolled-back", "That is an older copy of the item than the manifest lists.");
-    if (version > listed) return refuse("wrong-record", "That item is newer than the manifest lists. Open the newest manifest first.");
-  }
+  expected(vault, "item", { vaultId, epoch, itemId, version }, expect);
   const padded = await openBox(state.key, ITEM_PURPOSE, itemContext(vaultId, epoch, itemId, version), /** @type {Box} */ (/** @type {unknown} */ (sent)), MAX_ITEM_BYTES + 4 + PAD_TO);
   const text = padded ? unpad(padded) : null;
   if (!text) return refuse("open-failed", "That item could not be opened.");
@@ -342,6 +336,112 @@ export async function open(vault, sealed, expect) {
     return JSON.parse(fromUtf8(text));
   } catch {
     return refuse("open-failed", "That item could not be opened.");
+  } finally {
+    wipe(padded);
+  }
+}
+
+/**
+ * Refuses an item or file that isn't the one asked for, at the version the
+ * caller or the manifest expects, in this vault under this key.
+ * @param {Vault} vault
+ * @param {"item" | "file"} kind
+ * @param {{ vaultId: string, epoch: number, itemId: string, version: number }} sent
+ * @param {{ id: string, version?: number, manifest?: Manifest }} expect
+ */
+function expected(vault, kind, { vaultId, epoch, itemId, version }, expect) {
+  const wantedId = id(expect?.id, `The expected ${kind} id`);
+  if (vaultId !== vault.vaultId) return refuse("wrong-vault", `That ${kind} belongs to a different vault.`);
+  if (epoch !== vault.epoch) return refuse("wrong-epoch", `That ${kind} was sealed under a different vault key.`);
+  if (itemId !== wantedId) return refuse("wrong-record", `That ${kind} is not the record asked for.`);
+  if (expect.version !== undefined && version !== count(expect.version, `The expected ${kind} version`)) return refuse("wrong-record", `That ${kind} is not the version asked for.`);
+  if (expect.manifest !== undefined) {
+    const listed = listedIn(expect.manifest, vault).get(itemId);
+    if (listed === undefined) return refuse("wrong-record", `That ${kind} is not in the vault's manifest: it was removed, or never added.`);
+    if (version < listed) return refuse("rolled-back", `That is an older copy of the ${kind} than the manifest lists.`);
+    if (version > listed) return refuse("wrong-record", `That ${kind} is newer than the manifest lists. Open the newest manifest first.`);
+  }
+}
+
+/** What a file binds: the same as an item, under its own purpose, so neither opens as the other. */
+const fileContext = itemContext;
+
+/**
+ * Seals a file's bytes into the vault, for something too big to be an
+ * item: a PDF, a scan, a spreadsheet. Answers the envelope, small and
+ * safe to store as JSON, and the sealed body, to store as bytes beside
+ * it. Neither opens without the other.
+ *
+ * `id` and `version` work as for `seal`: use a new version each time the
+ * file's bytes change. Its name, type and anything else about it belong
+ * in an item of their own; the envelope says only how big the body is,
+ * to the nearest 64 bytes.
+ * @param {Vault} vault
+ * @param {{ id: string, version: number, bytes: Uint8Array }} file
+ * @returns {Promise<{ sealed: SealedFile, body: Uint8Array }>}
+ */
+export async function sealFile(vault, file) {
+  const state = stateOf(vault);
+  const itemId = id(file?.id, "The file id");
+  const version = count(file?.version, "The file version");
+  if (!(file.bytes instanceof Uint8Array)) return refuse("invalid-argument", "The file's bytes must be a Uint8Array.");
+  if (file.bytes.length > MAX_FILE_BYTES) return refuse("too-large", `A file holds at most ${MAX_FILE_BYTES} bytes.`);
+  const padded = pad(file.bytes);
+  try {
+    const { salt, nonce, ct } = await sealRaw(state.key, FILE_PURPOSE, fileContext(vault.vaultId, vault.epoch, itemId, version), padded);
+    return { sealed: { v: FORMAT, type: "file", vaultId: vault.vaultId, epoch: vault.epoch, id: itemId, version, salt: toBase64Url(salt), nonce: toBase64Url(nonce), size: ct.length }, body: ct };
+  } finally {
+    wipe(padded);
+  }
+}
+
+/**
+ * Checks a file envelope's shape.
+ * @param {unknown} value
+ * @returns {SealedFile}
+ */
+function readFile(value) {
+  const sent = envelope(value, "file");
+  const size = sent["size"];
+  const largest = Math.ceil((4 + MAX_FILE_BYTES) / PAD_TO) * PAD_TO + TAG_BYTES;
+  if (typeof size !== "number" || !Number.isSafeInteger(size) || size < PAD_TO + TAG_BYTES || size > largest || (size - TAG_BYTES) % PAD_TO !== 0) return refuse("malformed", "The file's size is not one a sealed file can have.");
+  fromBase64Url(sent["salt"], { what: "The salt", length: SALT_BYTES });
+  fromBase64Url(sent["nonce"], { what: "The nonce", length: NONCE_BYTES });
+  return {
+    v: FORMAT,
+    type: "file",
+    vaultId: id(sent["vaultId"], "The file's vault id", "malformed"),
+    epoch: count(sent["epoch"], "The file's epoch", "malformed"),
+    id: id(sent["id"], "The file's id", "malformed"),
+    version: count(sent["version"], "The file's version", "malformed"),
+    salt: /** @type {string} */ (sent["salt"]),
+    nonce: /** @type {string} */ (sent["nonce"]),
+    size,
+  };
+}
+
+/**
+ * Opens a sealed file and answers its bytes. `expect` works as for `open`.
+ * A body that is not the one sealed with this envelope, or has had a byte
+ * changed, is refused.
+ * @param {Vault} vault
+ * @param {SealedFile} sealed
+ * @param {Uint8Array} body
+ * @param {{ id: string, version?: number, manifest?: Manifest }} expect
+ * @returns {Promise<Uint8Array>}
+ */
+export async function openFile(vault, sealed, body, expect) {
+  const state = stateOf(vault);
+  const file = readFile(sealed);
+  expected(vault, "file", { vaultId: file.vaultId, epoch: file.epoch, itemId: file.id, version: file.version }, expect);
+  if (!(body instanceof Uint8Array)) return refuse("invalid-argument", "The sealed body must be a Uint8Array.");
+  if (body.length !== file.size) return refuse("malformed", "The sealed body is not the size its envelope says.");
+  const box = { salt: fromBase64Url(file.salt, { what: "The salt", length: SALT_BYTES }), nonce: fromBase64Url(file.nonce, { what: "The nonce", length: NONCE_BYTES }), ct: body };
+  const padded = await openRaw(state.key, FILE_PURPOSE, fileContext(file.vaultId, file.epoch, file.id, file.version), box);
+  const bytes = padded ? unpad(padded) : null;
+  if (!bytes) return refuse("open-failed", "That file could not be opened.");
+  try {
+    return bytes.slice();
   } finally {
     wipe(padded);
   }
@@ -462,50 +562,69 @@ function utf8Text(bytes) {
 /**
  * Replaces the vault key and moves everything to it: for removing a
  * member, or when a key may have leaked. One call in place of
- * `rotateVault`, sealing each item again and carrying the manifest over,
- * so that no item is left behind under the old key by mistake.
+ * `rotateVault`, sealing each item and file again and carrying the
+ * manifest over, so that nothing is left behind under the old key by
+ * mistake.
  *
- * Give the vault's opened manifest and every sealed item it lists, no
- * more and no fewer; with one missing, nothing is done. Answers the new
- * vault, a grant for each member who stays (the caller's own first),
- * every item sealed under the new key at the version it had, and the
- * manifest carried over. Store all of them in place of the old ones, then
- * delete the old grants and items: until then, whoever held the old key
- * can still read them.
+ * Give the vault's opened manifest and every sealed item and file it
+ * lists, no more and no fewer; with one missing, nothing is done. Answers
+ * the new vault, a grant for each member who stays (the caller's own
+ * first), every item and file sealed under the new key at the version it
+ * had, and the manifest carried over. Store all of them in place of the
+ * old ones, then delete the old grants, items and files: until then,
+ * whoever held the old key can still read them.
  *
- * `exposed` lists every item the old key could open. Whoever is being
- * removed may have read each of them, and earlier values too. Change
- * those keys and passwords where they come from; sealing them again does
- * not make them secret from someone who has seen them.
- * @param {{ vault: Vault, members: readonly Member[], manifest: Manifest | null, items: readonly SealedItem[] }} input `members` is everyone who stays, other than the caller
- * @returns {Promise<{ vault: Vault, grants: Grant[], items: SealedItem[], sealed: SealedManifest, manifest: Manifest, exposed: string[] }>}
+ * `exposed` lists every item and file the old key could open. Whoever is
+ * being removed may have read each of them, and earlier values too.
+ * Change those keys and passwords where they come from; sealing them
+ * again does not make them secret from someone who has seen them.
+ * @param {{ vault: Vault, members: readonly Member[], manifest: Manifest | null, items: readonly SealedItem[], files?: readonly { sealed: SealedFile, body: Uint8Array }[] }} input `members` is everyone who stays, other than the caller
+ * @returns {Promise<{ vault: Vault, grants: Grant[], items: SealedItem[], files: { sealed: SealedFile, body: Uint8Array }[], sealed: SealedManifest, manifest: Manifest, exposed: string[] }>}
  */
 export async function rekeyVault(input) {
   const old = input?.vault;
   stateOf(old);
   if (input.manifest === undefined) return refuse("invalid-argument", "Pass the vault's manifest, or null if it has never had one.");
   if (!Array.isArray(input.items)) return refuse("invalid-argument", "Give every sealed item the manifest lists.");
+  if (input.files !== undefined && !Array.isArray(input.files)) return refuse("invalid-argument", "Give every sealed file the manifest lists, as { sealed, body }.");
   /** @type {ReadonlyMap<string, number>} */
   const listing = input.manifest === null ? new Map() : listedIn(input.manifest, old);
-  /** @type {Map<string, unknown>} */
-  const given = new Map();
-  for (const sealed of input.items) {
-    const itemId = id(envelope(sealed, "item")["id"], "An item's id", "malformed");
-    if (given.has(itemId)) return refuse("invalid-argument", "An item is given twice.");
-    if (!listing.has(itemId)) return refuse("invalid-argument", "An item is given that the manifest doesn't list.");
-    given.set(itemId, sealed);
-  }
-  if (given.size !== listing.size) return refuse("invalid-argument", "An item the manifest lists is missing. Nothing was changed.");
+  /** @type {Set<string>} */
+  const given = new Set();
+  /** @param {string} itemId */
+  const take = (itemId) => {
+    if (given.has(itemId)) return refuse("invalid-argument", "An item or file is given twice.");
+    if (!listing.has(itemId)) return refuse("invalid-argument", "An item or file is given that the manifest doesn't list.");
+    given.add(itemId);
+    return itemId;
+  };
+  const itemIds = input.items.map((sealed) => take(id(envelope(sealed, "item")["id"], "An item's id", "malformed")));
+  const files = input.files ?? [];
+  const fileIds = files.map((one) => take(id(envelope(one?.sealed, "file")["id"], "A file's id", "malformed")));
+  if (given.size !== listing.size) return refuse("invalid-argument", "An item or file the manifest lists is missing. Nothing was changed.");
+  const manifest = /** @type {Manifest} */ (input.manifest);
   // Open everything before making a new key, so a bad item stops it early.
   /** @type {{ id: string, version: number, value: unknown }[]} */
   const opened = [];
-  for (const [itemId, sealed] of given) {
-    opened.push({ id: itemId, version: /** @type {number} */ (listing.get(itemId)), value: await open(old, /** @type {SealedItem} */ (sealed), { id: itemId, manifest: /** @type {Manifest} */ (input.manifest) }) });
+  for (const [i, itemId] of itemIds.entries()) {
+    opened.push({ id: itemId, version: /** @type {number} */ (listing.get(itemId)), value: await open(old, /** @type {SealedItem} */ (input.items[i]), { id: itemId, manifest }) });
+  }
+  /** @type {{ id: string, version: number, bytes: Uint8Array }[]} */
+  const openedFiles = [];
+  for (const [i, fileId] of fileIds.entries()) {
+    const one = /** @type {{ sealed: SealedFile, body: Uint8Array }} */ (files[i]);
+    openedFiles.push({ id: fileId, version: /** @type {number} */ (listing.get(fileId)), bytes: await openFile(old, one.sealed, one.body, { id: fileId, manifest }) });
   }
   const rotated = await rotateVault({ vault: old, members: input.members });
   /** @type {SealedItem[]} */
   const items = [];
   for (const item of opened) items.push(await seal(rotated.vault, item));
+  /** @type {{ sealed: SealedFile, body: Uint8Array }[]} */
+  const resealed = [];
+  for (const file of openedFiles) {
+    resealed.push(await sealFile(rotated.vault, file));
+    wipe(file.bytes);
+  }
   const carried = await updateManifest(rotated.vault, input.manifest, { set: listing });
-  return { vault: rotated.vault, grants: rotated.grants, items, sealed: carried.sealed, manifest: carried.manifest, exposed: [...listing.keys()].sort() };
+  return { vault: rotated.vault, grants: rotated.grants, items, files: resealed, sealed: carried.sealed, manifest: carried.manifest, exposed: [...listing.keys()].sort() };
 }

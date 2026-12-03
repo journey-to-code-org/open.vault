@@ -56,6 +56,29 @@ export interface SealedItem extends Box {
   readonly version: number;
 }
 
+/**
+ * A sealed file's envelope. Safe to hand to a server. Its body, the
+ * ciphertext, is stored beside it as bytes; neither opens without the other.
+ */
+export interface SealedFile {
+  readonly v: 1;
+  readonly type: "file";
+  readonly vaultId: string;
+  readonly epoch: number;
+  readonly id: string;
+  readonly version: number;
+  readonly salt: string;
+  readonly nonce: string;
+  /** The body's length in bytes: the file's length plus 4, rounded up to 64, plus the 16-byte tag. */
+  readonly size: number;
+}
+
+/** A sealed file and its body, as `sealFile` answers and `openFile` takes. */
+export interface SealedFileWithBody {
+  readonly sealed: SealedFile;
+  readonly body: Uint8Array;
+}
+
 /** What a vault holds, sealed: every item id and its current version. Safe to hand to a server. */
 export interface SealedManifest extends Box {
   readonly v: 1;
@@ -146,6 +169,8 @@ export const PASSPHRASE_ITERATIONS: number;
 export const MAX_PASSPHRASE_ITERATIONS: number;
 export const MIN_PASSPHRASE_LENGTH: number;
 export const MAX_ITEM_BYTES: number;
+/** The largest file `sealFile` takes: 64 MiB. */
+export const MAX_FILE_BYTES: number;
 
 /** Makes a passphrase of random words: 6 by default, up to 24. Six words are one of about 7 x 10^19. */
 export function generatePassphrase(options?: { words?: number }): string;
@@ -180,12 +205,16 @@ export function openVault(input: { grant: Grant; identity: Identity; trusted?: r
 export function grantAccess(input: { vault: Vault; to: Member }): Promise<Grant>;
 /** Replaces the vault key. Answers the new vault and a grant for each member who stays, the caller's first. */
 export function rotateVault(input: { vault: Vault; members: readonly Member[] }): Promise<{ vault: Vault; grants: Grant[] }>;
-/** Replaces the vault key and moves every item and the manifest to it, in one call. `exposed` lists the items the old key could open. */
-export function rekeyVault(input: { vault: Vault; members: readonly Member[]; manifest: Manifest | null; items: readonly SealedItem[] }): Promise<{ vault: Vault; grants: Grant[]; items: SealedItem[]; sealed: SealedManifest; manifest: Manifest; exposed: string[] }>;
+/** Replaces the vault key and moves every item, file and the manifest to it, in one call. `exposed` lists what the old key could open. */
+export function rekeyVault(input: { vault: Vault; members: readonly Member[]; manifest: Manifest | null; items: readonly SealedItem[]; files?: readonly SealedFileWithBody[] }): Promise<{ vault: Vault; grants: Grant[]; items: SealedItem[]; files: SealedFileWithBody[]; sealed: SealedManifest; manifest: Manifest; exposed: string[] }>;
 /** Seals a JSON value into the vault. */
 export function seal(vault: Vault, item: { id: string; version: number; value: unknown }): Promise<SealedItem>;
 /** Opens a sealed item and answers its value. Pass the vault's opened manifest so an older or removed copy is refused. */
 export function open(vault: Vault, sealed: SealedItem, expect: { id: string; version?: number; manifest?: Manifest }): Promise<unknown>;
+/** Seals a file's bytes, up to 64 MiB. Store `sealed` as JSON and `body` as bytes. Keep its name and type in an item. */
+export function sealFile(vault: Vault, file: { id: string; version: number; bytes: Uint8Array }): Promise<SealedFileWithBody>;
+/** Opens a sealed file and answers its bytes. `expect` works as for `open`. */
+export function openFile(vault: Vault, sealed: SealedFile, body: Uint8Array, expect: { id: string; version?: number; manifest?: Manifest }): Promise<Uint8Array>;
 /** Records a change to what the vault holds. `previous` is the manifest it follows, or null for the first. Store `sealed`; save `manifest.checkpoint` on the device. */
 export function updateManifest(vault: Vault, previous: Manifest | null, changes?: { set?: Readonly<Record<string, number>> | ReadonlyMap<string, number>; remove?: readonly string[] }): Promise<{ sealed: SealedManifest; manifest: Manifest }>;
 /** Opens the vault's manifest, refusing one older than the checkpoint, or a different one with the checkpoint's serial. Pass null only on a device that has never opened this vault's manifest. */

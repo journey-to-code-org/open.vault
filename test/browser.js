@@ -1,7 +1,7 @@
 // The same library files, run in a browser: the fixed vectors and a round
 // trip. A page, not part of `npm test`, so the package keeps no
 // dependencies. See test/browser.html.
-import { changePassphrase, checkpointCode, createIdentity, createVault, fingerprint, generatePassphrase, grantAccess, lockWhenIdle, open, openManifest, openVault, passkeyPrfInput, rekeyVault, rotateVault, seal, unlockIdentity, updateManifest } from "../src/index.js";
+import { changePassphrase, checkpointCode, createIdentity, createVault, fingerprint, generatePassphrase, grantAccess, lockWhenIdle, open, openFile, openManifest, openVault, passkeyPrfInput, rekeyVault, rotateVault, seal, sealFile, unlockIdentity, updateManifest } from "../src/index.js";
 
 const out = /** @type {HTMLElement} */ (document.getElementById("out"));
 /** @type {string[]} */
@@ -85,6 +85,19 @@ await check("two people share a vault, then one is removed", async () => {
   const next = await rotateVault({ vault, members: [] });
   const moved = await seal(next.vault, { id: "s", version: 2, value: "after" });
   return open(theirs, moved, { id: "s" }).then(() => false, (error) => error.code === "wrong-epoch");
+});
+
+await check("a 5 MB file seals and opens, and a changed byte is refused", async () => {
+  const a = await createIdentity({ memberId: "f", passphrase: "a passphrase for files here" });
+  const { vault } = await createVault({ vaultId: "files", identity: a.identity });
+  const bytes = crypto.getRandomValues(new Uint8Array(65536));
+  const big = new Uint8Array(5 * 1024 * 1024);
+  for (let at = 0; at < big.length; at += bytes.length) big.set(bytes, at);
+  const { sealed, body } = await sealFile(vault, { id: "f", version: 1, bytes: big });
+  const opened = await openFile(vault, sealed, body, { id: "f" });
+  if (opened.length !== big.length || opened.some((byte, i) => byte !== big[i])) return false;
+  body[100] ^= 1;
+  return openFile(vault, sealed, body, { id: "f" }).then(() => false, (error) => error.code === "open-failed");
 });
 
 await check("a wrong passphrase is refused; a changed one works", async () => {

@@ -229,5 +229,52 @@
       "digest": "DoaFuFqwI6VckiJ6CgDbN_6jOSGhmzKCZ6v0k65dL9Q"
     },
     "code": "T9X2M-6J3GW-P1NT9-X6GKV"
-  }
+  },
+  "files": [
+    {
+      "bytes": "",
+      "sealed": {
+        "v": 1,
+        "type": "file",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "file-0",
+        "version": 1,
+        "salt": "7m-wrtl5bFUEdHksv790ahNGNF68OVv70jXn_dNL6M0",
+        "nonce": "m9NB4oIIC4WDhPdY",
+        "size": 80
+      },
+      "body": "Z0oWUjSqbRdiftGun_gXYsNhCjuJ1YY2QnYxMR4ZGocXN3pC3leEap1gJnFeG1zyK30V0O4XufI0Dby7p1hqgKkKDP4jLxX5cRExUNO9Jb4"
+    },
+    {
+      "bytes": "JVBERi0xLjcKdmVjdG9yCiUlRU9GCg",
+      "sealed": {
+        "v": 1,
+        "type": "file",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "file-1",
+        "version": 2,
+        "salt": "QWbyhBDi55DZVhp0LO3hLp4nPUHYNFMhsLYDChv1hCI",
+        "nonce": "WcJLsuU13M8LLVXA",
+        "size": 80
+      },
+      "body": "HZetpqEuwnTt9qOSn0LRiqSl-uQ3HJUDnUo_8SSj2mrNM0_hmfTYF6vZFCGtZyMweZqRb7w8NFRi77RfUZHvmu2X1slBxsDr_UMPvQr--tU"
+    },
+    {
+      "bytes": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0-P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn-AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq-wsbKztLW2t7i5uru8vb6_wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t_g4eLj5OXm5-jp6uvs7e7v8PHy8_T19vf4-fr7_P3-_wABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSor",
+      "sealed": {
+        "v": 1,
+        "type": "file",
+        "vaultId": "vectors",
+        "epoch": 3,
+        "id": "file-2",
+        "version": 3,
+        "salt": "WAP4Fln3ixo2MLfRXIkkDdG_TtZvgxXNLASAikhzhRk",
+        "nonce": "DZZUxwm0X0SjfVYC",
+        "size": 336
+      },
+      "body": "pdgO3yQDZq8mcV_4fGC_-_voDxbVbJTvfxQFRXLGibIggi2icUaewhjgHHdeNMyLq032QPivdS8NGRD4Z3lQssR1y4iz-ucuos469x37FiEv_LWD_Cku_OTL0RIfr2Z6X0VrRRAGPa72uKdHeHa77oKGHbsfif1zEsGYEQaZs2KoAQ39ZYEGbFRN7b5aHcoBXkjO-bjf5ETiORk4DGdl8Q1HS3MeifYNfwqB1hR3ybLd0TWnTEUfRiZPHePYUVbNxrM5-WO8MhgSzeptP9l7Jmnm-1gZnG1R4ljzWlJzr-KK1gKuS_mgXUDUXPSOKkxrQLv02w4fRYiQSEi0aiDc1WVQObzQ3uO05ikrrmDAxz3FBYdPwtVCaW-SZpJqc2rNas8GNylZXbr-j7AeqqVJz0lH6wtdyAtj2zQn8RSsQtvZtH-C8ncacepAJsFhOkg1"
+    }
+  ]
 }

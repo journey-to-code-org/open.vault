@@ -7,6 +7,23 @@ version number, in every envelope's `v`.
 
 ## [Unreleased]
 
+Envelope format 1 gains one envelope type, the file. Everything written by
+0.2.0 still opens, and 0.2.0 reads everything this writes except files.
+
+### Added
+
+- **Files.** `sealFile` seals bytes too big to be an item, up to 64 MiB
+  (`MAX_FILE_BYTES`): a PDF, a scan, a spreadsheet. It answers a small
+  envelope to store as JSON and the sealed body to store as bytes beside
+  it; `openFile` takes both. A file binds its vault, epoch, id and version
+  like an item, under its own purpose, so neither kind opens as the other.
+  Its length shows only to the nearest 64 bytes, and its name and type are
+  left to an item of the caller's.
+- **`rekeyVault` moves files too**, given as `files: [{ sealed, body }]`,
+  and answers them sealed under the new key. Without `files` it answers an
+  empty list.
+- Test vectors and the reference implementation cover files.
+
 ## [0.2.0] - 2026-12-01
 
 The first version on npm, as `@journey-to-code/open.vault`. The bare name
