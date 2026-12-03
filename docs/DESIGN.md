@@ -69,6 +69,7 @@ supply the same strings, or it does not open.
 | Grant | `open.vault/grant/v1` | two ECDH results, joined | vault id, epoch, sender id, sender key, recipient id, recipient key, one-time key |
 | Item | `open.vault/item/v1` | vault key | vault id, epoch, item id, version |
 | Manifest | `open.vault/manifest/v1` | vault key | vault id, epoch, serial |
+| File | `open.vault/file/v1` | vault key | vault id, epoch, file id, version |
 
 ## Identity
 
@@ -165,6 +166,27 @@ The value is `JSON.stringify`'d, at most 262,144 bytes of UTF-8. It is
 padded before sealing: a 4-byte big-endian length, the bytes, then zeros up
 to the next multiple of 64. On opening, the length and the zero padding are
 checked.
+
+## File
+
+For bytes too big to be an item: a PDF, a scan, a spreadsheet, up to
+67,108,864 bytes (64 MiB). The bytes are padded as an item's are, a 4-byte
+big-endian length, the bytes, then zeros up to the next multiple of 64,
+and sealed as one box. The box is kept in two parts so the body need not
+become text:
+
+```text
+envelope = { v: 1, type: "file", vaultId, epoch, id, version, salt, nonce, size }
+body     = the ciphertext, with its 16-byte tag, as bytes; size is its length
+```
+
+A file binds the same things as an item, under its own purpose, so a file
+can't be opened as an item or the other way round, even with the same id
+and version. A body is checked against the envelope's `size` before any
+key touches it. The envelope says how long the file is to the nearest 64
+bytes and nothing else: a file's name and type belong in an item of their
+own. Manifests list files by id and version as they list items, and
+`rekeyVault` takes them and seals them again.
 
 ## Manifest and checkpoint
 

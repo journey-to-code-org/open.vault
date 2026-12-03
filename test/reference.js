@@ -145,6 +145,22 @@ export function makeItem(/** @type {Buffer} */ vaultKey, /** @type {string} */ v
   return { ...head, ...sealBox(vaultKey, "open.vault/item/v1", itemBound(head), padded) };
 }
 
+/** A sealed file: its envelope, and its body as base64url so it fits in JSON. */
+export function makeFile(/** @type {Buffer} */ vaultKey, /** @type {string} */ vaultId, /** @type {number} */ epoch, /** @type {string} */ id, /** @type {number} */ version, /** @type {Buffer} */ bytes) {
+  const padded = Buffer.alloc(Math.ceil((4 + bytes.length) / 64) * 64);
+  padded.writeUInt32BE(bytes.length);
+  bytes.copy(padded, 4);
+  const head = { v: 1, type: "file", vaultId, epoch, id, version };
+  const { salt, nonce, ct } = sealBox(vaultKey, "open.vault/file/v1", itemBound(head), padded);
+  return { sealed: { ...head, salt, nonce, size: raw(ct).length }, body: ct };
+}
+
+/** A sealed file's bytes, given the vault key, its envelope and its body. */
+export function fileBytesOf(/** @type {any} */ sealed, /** @type {Uint8Array} */ body, /** @type {Buffer} */ vaultKey) {
+  const padded = openBox(vaultKey, "open.vault/file/v1", itemBound(sealed), { salt: sealed.salt, nonce: sealed.nonce, ct: b64(Buffer.from(body)) });
+  return padded.subarray(4, 4 + padded.readUInt32BE(0));
+}
+
 /** @param {{ memberId: string, publicKey: string }} member */
 export function fingerprint(member) {
   const digest = createHash("sha256").update(context(["open.vault/fingerprint/v1", member.memberId, member.publicKey])).digest();

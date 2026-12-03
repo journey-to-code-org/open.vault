@@ -71,6 +71,25 @@ const { sealed: sealedManifest, manifest } = await updateManifest(vault, null, {
 const value = await open(vault, sealed, { id: "secret-1", manifest });
 ```
 
+### Files
+
+An item holds up to 256 KB of JSON. For a PDF, a scan or a spreadsheet, up
+to 64 MiB, seal the bytes as a file:
+
+```js
+import { sealFile, openFile } from "@journey-to-code/open.vault";
+
+const bytes = new Uint8Array(await chosenFile.arrayBuffer());
+const { sealed, body } = await sealFile(vault, { id: "file-1", version: 1, bytes });
+// Store `sealed` as JSON and `body` as bytes, side by side.
+// Keep the file's name and type in an item of its own: the envelope doesn't hold them.
+
+const back = await openFile(vault, sealed, body, { id: "file-1", manifest });
+```
+
+A file is listed in the manifest like an item, and `rekeyVault` takes the
+vault's files as `files: [{ sealed, body }]` and answers them sealed again.
+
 ### Stopping rollback
 
 A sealed item proves it came from a member. It does not prove it is the
@@ -125,16 +144,16 @@ const hers = await openVault({ grant: forHer, identity: her, trusted: [mikeyMemb
 ### Removing someone
 
 ```js
-// members: everyone who stays, other than you. items: every sealed item the manifest lists.
-const done = await rekeyVault({ vault, members: [jayanti], manifest, items });
+// members: everyone who stays, other than you. items and files: everything the manifest lists.
+const done = await rekeyVault({ vault, members: [jayanti], manifest, items, files });
 
-// Store done.grants, done.items and done.sealed in place of the old ones, and delete the old.
+// Store done.grants, done.items, done.files and done.sealed in place of the old ones, and delete the old.
 // Save done.manifest.checkpoint on this device. Carry on with done.vault.
 done.exposed; // ["secret-1", …]: every item the old key could open
 ```
 
-This makes a new vault key, seals every item again under it and carries the
-manifest over. If an item the manifest lists is missing, it does nothing,
+This makes a new vault key, seals every item and file again under it and
+carries the manifest over. If anything the manifest lists is missing, it does nothing,
 so none is left behind under the old key.
 
 The removed person already saw every value in `exposed`. Sealing them again
